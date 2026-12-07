@@ -1,5 +1,5 @@
 ﻿KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
-Central Studio 1.0.11
+Central Studio 1.0.12
 
 Tentang Central Studio
 Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Aplikasi ini menggunakan model Qwen melalui Ollama dan memanfaatkan Hermes Agent untuk mode Kerja.

@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { readFile, access } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { companyAnswer } from './company-profile.mjs';
 import { newerVersion, openInstaller, prepareUpdate } from './updater.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -27,17 +28,6 @@ const jobs = new Map();
 const jobIdPattern = /^[a-f0-9-]{36}$/;
 
 const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
-
-const companyText = [
-  'Central Computer adalah usaha yang menyediakan laptop, komputer, dan aksesori komputer di Aceh, sekaligus pengembang Central Studio. Cabangnya ada di Langsa, Lhokseumawe, dan Banda Aceh.',
-  'Cabang Langsa berada di Jl. Jenderal Ahmad Yani No. 84, Gampong Jawa. Cabang Lhokseumawe tercatat di Jl. Samudera, Banda Sakti. Alamat lengkap cabang Banda Aceh belum tercantum dalam informasi yang tersedia.',
-  'Profil Instagram yang tercantum untuk cabang Langsa: @central.computers.',
-].join('\n\n');
-
-function isCompanyQuestion(prompt) {
-  const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return /^(?:(?:hai|halo|hei) )?(?:(?:apa itu|siapa|tentang|profil|informasi(?: tentang)?|ceritakan tentang|cabang|alamat|lokasi|instagram|di mana(?: cabang)?|dimana(?: cabang)?) central computer(?: (?:di mana|dimana|di aceh|di langsa|di lhokseumawe|di banda aceh))?|central computer (?:itu )?(?:apa|siapa|ada di mana|ada dimana|di mana|dimana|punya cabang di mana|punya cabang dimana|cabangnya di mana|cabangnya dimana))(?: (?:sih|ya|dong))?$/.test(question);
-}
 
 function isIdentityQuestion(prompt) {
   const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -115,7 +105,7 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (isCompanyQuestion(prompt) ? companyText : null);
+  const standardAnswer = isIdentityQuestion(prompt) ? identityText : companyAnswer(prompt);
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;

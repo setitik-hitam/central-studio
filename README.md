@@ -22,9 +22,17 @@ Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windo
 ## Pembaruan
 
 Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Aplikasi mengunduh dan membuka installer, lalu kamu bisa menyetujui pembaruan di jendela installer.
+
 ## Tentang Central Computer
 
-Central Computer adalah usaha perlengkapan komputer di Aceh dengan cabang di Langsa, Lhokseumawe, dan Banda Aceh.
+**Pusat Komputer & Gadget**
 
-- **Langsa** berlokasi di Jl. Jenderal Ahmad Yani No. 84, Gampong Jawa. [Profil toko dan sosial media](https://tokoterdekat.dapodik.co.id/toko-komputer-langsa/#CENTRAL_COMPUTER)
-- **Lhokseumawe** tercatat di Jl. Samudera, Banda Sakti. [Profil toko](https://www.manggarlaptop.id/toko-komputer/central-computer-5/)
+*Where Technology Meets Trust*
+
+Central Computer adalah toko komputer dan gadget yang melayani jual beli, servis, dan instalasi perangkat untuk pelajar, pekerja, bisnis, hingga gamer. Produknya meliputi laptop baru dan second, komputer rakitan dan build-up PC, PlayStation, printer, CCTV, serta aksesori komputer dan gadget.
+
+| Cabang | Alamat | Telepon |
+|---|---|---|
+| Lhokseumawe | Jl. Samudra, Deretan Suzuya Mall, Depan JNE | 0811 6300 315 |
+| Banda Aceh | Jl. Pocut Baren No. 47E, Keuramat, Kec. Kuta Alam, Kota Banda Aceh | 0822 3300 4343 |
+| Langsa | Jl. Jend. A. Yani No. 84, Depan Bambu Runcing, Seberang BreadBoy | 0852 1519 1915 |
