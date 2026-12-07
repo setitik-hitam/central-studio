@@ -2,7 +2,7 @@
 [Setup]
 AppId=CentralStudio.Desktop
 AppName={#AppName}
-AppVersion=1.0.9
+AppVersion=1.0.10
 AppPublisher=Central Computer
 LicenseFile=privacy-id.txt
 DefaultDirName={localappdata}\Central Studio\App
@@ -83,8 +83,8 @@ begin
   ModelPage.Add('Besar - Qwen3.5 9B (6,6-7,6 GB)');
   ModelPage.SelectedValueIndex := 1;
   if LoadStringFromFile(ExpandConstant('{localappdata}\Central Studio\App\selected-model.txt'), InstalledModel) then begin
-    if Trim(String(InstalledModel)) = 'qwen3.5:2b' then ModelPage.SelectedValueIndex := 0;
-    if Trim(String(InstalledModel)) = 'qwen3.5:9b' then ModelPage.SelectedValueIndex := 2;
+    if ((Trim(String(InstalledModel)) = 'qwen3.5:2b') or (Trim(String(InstalledModel)) = 'qwen3.5-central:2b')) then ModelPage.SelectedValueIndex := 0;
+    if ((Trim(String(InstalledModel)) = 'qwen3.5:9b') or (Trim(String(InstalledModel)) = 'qwen3.5-central:9b')) then ModelPage.SelectedValueIndex := 2;
   end;
 end;
 

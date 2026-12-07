@@ -111,19 +111,25 @@ if (!(Test-Ollama)) {
 }
 $models = (Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 5).models
 $baseModel = "qwen3.5:$ModelSize"
-$selectedModel = $baseModel
-if ($ModelSize -eq '4b') { $selectedModel = 'qwen3.5-hermes:4b' }
+$selectedModel = "qwen3.5-central:$ModelSize"
 
-if ($models.name -notcontains $selectedModel) {
+$parameters = ''
+if ($models.name -contains $selectedModel) {
+    $requestBody = @{ model = $selectedModel } | ConvertTo-Json -Compress
+    $parameters = (Invoke-RestMethod 'http://127.0.0.1:11434/api/show' -Method Post -ContentType 'application/json' -Body $requestBody -TimeoutSec 10).parameters
+}
+if ($parameters -notmatch '(?m)^num_ctx\s+65536\s*$') {
     if ($models.name -notcontains $baseModel) {
         Show-SetupStatus "Mengunduh $baseModel. Proses ini dapat memerlukan beberapa menit."
         Install-Model $baseModel
     }
-    if ($selectedModel -ne $baseModel) {
-        Show-SetupStatus "Menyiapkan $selectedModel..."
-        & $ollama create $selectedModel -f (Join-Path $PSScriptRoot 'Modelfile')
-        if ($LASTEXITCODE -ne 0) { throw 'Gagal menyiapkan varian model Central.' }
-    }
+    Show-SetupStatus "Menyiapkan $selectedModel..."
+    $modelFile = Join-Path $PSScriptRoot 'Central.Modelfile'
+    (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Modelfile') -Raw).Replace('FROM qwen3.5:4b', "FROM $baseModel") |
+        Set-Content -LiteralPath $modelFile -Encoding ASCII
+    & $ollama create $selectedModel -f $modelFile
+    if ($LASTEXITCODE -ne 0) { throw 'Gagal menyiapkan varian model Central.' }
 }
+
 Show-SetupStatus "Model $selectedModel siap. Menyelesaikan pemasangan..."
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'selected-model.txt') -Value $selectedModel -Encoding ASCII

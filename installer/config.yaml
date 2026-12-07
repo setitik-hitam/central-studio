@@ -1,5 +1,5 @@
 model:
-  default: qwen3.5-hermes:4b
+  default: qwen3.5-central:4b
   provider: custom
   base_url: http://127.0.0.1:11434/v1
   context_length: 65536
@@ -10,7 +10,7 @@ memory:
   nudge_interval: 1
 auxiliary:
   background_review:
-    enabled: true
+    enabled: false
     provider: main
   compression:
     provider: main

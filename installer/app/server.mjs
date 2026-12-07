@@ -31,6 +31,14 @@ function isIdentityQuestion(prompt) {
   return /^(?:(?:hai|halo|hei) )?(?:(?:kamu|anda|kau|lo|lu|cs|central studio) (?:itu )?siapa|siapa(?: sebenarnya)? (?:kamu|anda|kau|lo|lu|cs|central studio)|(?:siapa|apa) nama(?:mu| kamu| anda)|(?:siapa yang (?:membuat|mengembangkan) (?:kamu|anda|cs|central studio))|who are you|what is your name|who (?:made|developed) you|perkenalkan diri(?:mu| kamu| anda)?)(?: (?:sih|ya|sebenarnya|dong|nih))?$/.test(question);
 }
 
+function localModelError(message) {
+  if (typeof message !== 'string') return '';
+  if (/too large|context (?:length|window|size)|context exceeded|insufficient (?:system )?memory|out of memory|more system memory/i.test(message)) {
+    return 'Ollama tidak dapat memproses permintaan ini karena batas konteks atau memori. Tunggu sebentar dan kirim ulang. Jika masih gagal, coba percakapan baru atau pilih model yang lebih ringan melalui installer.';
+  }
+  return message;
+}
+
 function json(response, status, data) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(data));
@@ -65,7 +73,7 @@ async function fastReply(job, prompt, history) {
     if (!complete) throw new Error('Sambungan ke model lokal terputus sebelum jawaban selesai.');
     job.result = { text: job.text };
   } catch (error) {
-    job.result = { error: error.name === 'TimeoutError' ? 'Model lokal melewati batas waktu 10 menit.' : error.message };
+    job.result = { error: error.name === 'TimeoutError' ? 'Model lokal melewati batas waktu 10 menit.' : localModelError(error.message) };
   } finally {
     job.phase = 'done';
     activeJob = null;
@@ -122,7 +130,12 @@ async function chat(request, response) {
     let event;
     try { event = JSON.parse(line); } catch { return; }
     if (event.type === 'result') {
-      job.result = { text: event.text, sessionId: event.session_id, error: event.exit_code ? (event.error || 'Central tidak dapat menyelesaikan pesan ini.') : '' };
+      const failure = event.error || (event.exit_code || /^The model server rejected this request as too large/i.test(event.text || '') ? event.text : '');
+      const localized = localModelError(failure);
+      const error = event.exit_code
+        ? (localized || 'Central tidak dapat menyelesaikan pesan ini.')
+        : (localized !== failure && localized ? localized : '');
+      job.result = { text: event.text, sessionId: event.session_id, error };
     } else if (event.type === 'tool_use') {
       job.phase = 'tool';
       job.tool = event.name;

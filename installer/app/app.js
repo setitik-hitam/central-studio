@@ -229,7 +229,7 @@ async function updateStatus() {
       $('app-version').textContent = 'CS v' + health.version;
       $('app-version').hidden = false;
     }
-    if (health.model) $('model-name').textContent = health.model.replace(/^qwen3\.5(?:-hermes)?:(\d+)b$/, 'Qwen3.5 $1B');
+    if (health.model) $('model-name').textContent = health.model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B');
     ready = health.ready && health.ollama;
     serverBusy = Boolean(health.busy);
   } catch { ready = false; }
