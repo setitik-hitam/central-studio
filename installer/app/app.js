@@ -405,7 +405,7 @@ async function startUpdate() {
     const response = await fetch('/api/update', { method: 'POST', headers, signal: AbortSignal.timeout(180000) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Pembaruan gagal disiapkan.');
-    state.textContent = 'Lanjutkan pemasangan di jendela installer.';
+    state.textContent = 'Lanjutkan pemasangan versi ' + result.version + ' di jendela installer.';
   } catch (error) {
     state.textContent = error.name === 'TimeoutError' ? 'Unduhan terlalu lama. Coba klik tombol lagi.' : error.message;
   } finally {
