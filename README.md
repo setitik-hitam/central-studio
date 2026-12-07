@@ -21,4 +21,10 @@ Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windo
 
 ## Pembaruan
 
-Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru** untuk mengunduh installer, lalu jalankan installer untuk menyetujui pembaruan.
+Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Aplikasi mengunduh dan membuka installer, lalu kamu bisa menyetujui pembaruan di jendela installer.
+## Tentang Central Computer
+
+Central Computer adalah usaha perlengkapan komputer di Aceh dengan cabang di Langsa, Lhokseumawe, dan Banda Aceh.
+
+- **Langsa** berlokasi di Jl. Jenderal Ahmad Yani No. 84, Gampong Jawa. [Profil toko dan sosial media](https://tokoterdekat.dapodik.co.id/toko-komputer-langsa/#CENTRAL_COMPUTER)
+- **Lhokseumawe** tercatat di Jl. Samudera, Banda Sakti. [Profil toko](https://www.manggarlaptop.id/toko-komputer/central-computer-5/)

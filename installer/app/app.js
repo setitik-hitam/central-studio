@@ -391,7 +391,31 @@ updateStatus();
 setInterval(updateStatus, 5000);
 const pendingChat = chats.find((chat) => chat.pending);
 if (pendingChat) track(pendingChat);
+let updateStarting = false;
+
+async function startUpdate() {
+  if (updateStarting) return;
+  const button = $('update-link');
+  const state = $('update-state');
+  updateStarting = true;
+  button.disabled = true;
+  state.classList.remove('sr-only');
+  state.textContent = 'Menyiapkan installer. Ikuti dialog Windows jika muncul.';
+  try {
+    const response = await fetch('/api/update', { method: 'POST', headers, signal: AbortSignal.timeout(180000) });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Pembaruan gagal disiapkan.');
+    state.textContent = 'Lanjutkan pemasangan di jendela installer.';
+  } catch (error) {
+    state.textContent = error.name === 'TimeoutError' ? 'Unduhan terlalu lama. Coba klik tombol lagi.' : error.message;
+  } finally {
+    updateStarting = false;
+    button.disabled = false;
+  }
+}
+
 async function checkForUpdate() {
+  if (updateStarting) return;
   const link = $('update-link');
   const state = $('update-state');
   let version = null;
@@ -403,6 +427,7 @@ async function checkForUpdate() {
     // A failed check must not look like a confirmed up-to-date installation.
   }
 
+  if (updateStarting) return;
   const updateAvailable = checked && Boolean(version);
   link.hidden = !updateAvailable;
   if (updateAvailable) link.textContent = 'Ada update terbaru (' + version + ')';
@@ -410,5 +435,6 @@ async function checkForUpdate() {
   state.classList.toggle('sr-only', updateAvailable);
 }
 
+$('update-link').addEventListener('click', startUpdate);
 checkForUpdate();
 setInterval(checkForUpdate, 60 * 60 * 1000);

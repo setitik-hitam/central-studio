@@ -8,7 +8,7 @@ $ollama = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
 $hermes = Join-Path $hermesHome 'bin\hermes.exe'
 $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
 
-foreach ($file in @('app.js','index.html','style.css','server.mjs','desktop.mjs','Buka Central Studio.vbs','Central.ico')) {
+foreach ($file in @('app.js','index.html','style.css','server.mjs','updater.mjs','desktop.mjs','Buka Central Studio.vbs','Central.ico')) {
     if (!(Test-Path -LiteralPath (Join-Path $payload $file) -PathType Leaf)) {
         throw "Paket tidak lengkap: app\$file"
     }

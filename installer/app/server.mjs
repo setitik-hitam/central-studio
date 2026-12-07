@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { readFile, access } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { newerVersion, openInstaller, prepareUpdate } from './updater.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const selectedModel = await readFile(join(root, 'selected-model.txt'), 'utf8')
@@ -21,10 +22,22 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
 ]);
 let activeJob = null;
+let updating = false;
 const jobs = new Map();
 const jobIdPattern = /^[a-f0-9-]{36}$/;
 
 const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
+
+const companyText = [
+  'Central Computer adalah usaha yang menyediakan laptop, komputer, dan aksesori komputer di Aceh, sekaligus pengembang Central Studio. Cabangnya ada di Langsa, Lhokseumawe, dan Banda Aceh.',
+  'Cabang Langsa berada di Jl. Jenderal Ahmad Yani No. 84, Gampong Jawa. Cabang Lhokseumawe tercatat di Jl. Samudera, Banda Sakti. Alamat lengkap cabang Banda Aceh belum tercantum dalam informasi yang tersedia.',
+  'Profil Instagram yang tercantum untuk cabang Langsa: @central.computers.',
+].join('\n\n');
+
+function isCompanyQuestion(prompt) {
+  const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(?:(?:hai|halo|hei) )?(?:(?:apa itu|siapa|tentang|profil|informasi(?: tentang)?|ceritakan tentang|cabang|alamat|lokasi|instagram|di mana(?: cabang)?|dimana(?: cabang)?) central computer(?: (?:di mana|dimana|di aceh|di langsa|di lhokseumawe|di banda aceh))?|central computer (?:itu )?(?:apa|siapa|ada di mana|ada dimana|di mana|dimana|punya cabang di mana|punya cabang dimana|cabangnya di mana|cabangnya dimana))(?: (?:sih|ya|dong))?$/.test(question);
+}
 
 function isIdentityQuestion(prompt) {
   const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -102,10 +115,11 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  if (isIdentityQuestion(prompt)) {
+  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (isCompanyQuestion(prompt) ? companyText : null);
+  if (standardAnswer) {
     job.phase = 'done';
-    job.text = identityText;
-    job.result = { text: identityText };
+    job.text = standardAnswer;
+    job.result = { text: standardAnswer };
     return json(response, 202, job);
   }
   activeJob = job;
@@ -161,21 +175,36 @@ async function chat(request, response) {
 
 async function availableUpdate() {
   try {
-    const response = await fetch('https://raw.githubusercontent.com/setitik-hitam/central-studio/main/version.json', {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return { checked: false, version: null };
-    const { version } = await response.json();
-    if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return { checked: false, version: null };
-    const current = appVersion.split('.').map(Number);
-    const incoming = version.split('.').map(Number);
-    const firstDifference = incoming.findIndex((part, index) => part !== current[index]);
-    return {
-      checked: true,
-      version: firstDifference >= 0 && incoming[firstDifference] > current[firstDifference] ? version : null,
-    };
+    return { checked: true, version: await newerVersion(appVersion) };
   } catch {
     return { checked: false, version: null };
+  }
+}
+
+async function installUpdate(request, response) {
+  if (request.headers.origin !== origin || request.headers['x-hermes-studio'] !== '1') {
+    return json(response, 403, { error: 'Pembaruan hanya dapat dijalankan dari Central Studio.' });
+  }
+  if (updating || activeJob) {
+    return json(response, 409, { error: updating
+      ? 'Installer sedang disiapkan atau sudah terbuka.'
+      : 'Tunggu sampai Central selesai menangani pesan.' });
+  }
+
+  updating = true;
+  let opened = false;
+  try {
+    const update = await prepareUpdate(appVersion);
+    if (!update) return json(response, 409, { error: 'Central Studio sudah versi terbaru.' });
+    if (activeJob) return json(response, 409, { error: 'Tunggu sampai Central selesai menangani pesan.' });
+    const { closed } = await openInstaller(update.bytes);
+    opened = true;
+    void closed.then(() => { updating = false; });
+    return json(response, 202, { version: update.version });
+  } catch (error) {
+    return json(response, 502, { error: 'Pembaruan gagal disiapkan. ' + error.message });
+  } finally {
+    if (!opened) updating = false;
   }
 }
 
@@ -190,6 +219,7 @@ const server = createServer(async (request, response) => {
       if (request.headers['x-hermes-studio'] !== '1') return json(response, 403, { error: 'Permintaan harus berasal dari Central Studio.' });
       return jobs.has(id) ? json(response, 200, jobs.get(id)) : json(response, 404, { error: 'Status pesan tidak tersedia. Server mungkin telah dimulai ulang.' });
     }
+    if (request.method === 'POST' && request.url === '/api/update') return await installUpdate(request, response);
     if (request.method === 'GET' && request.url === '/api/update') {
       return json(response, 200, await availableUpdate());
     }
