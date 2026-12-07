@@ -181,7 +181,7 @@ const server = createServer(async (request, response) => {
       const ready = await access(executable).then(() => true, () => false);
       const ollama = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(3000) })
         .then((result) => result.ok, () => false);
-      return json(response, 200, { ready, ollama, model: localModel, busy: Boolean(activeJob) });
+      return json(response, 200, { ready, ollama, version: appVersion, model: localModel, busy: Boolean(activeJob) });
     }
     const asset = request.method === 'GET' && assets.get(request.url);
     if (!asset) return json(response, 404, { error: 'Halaman tidak ditemukan.' });

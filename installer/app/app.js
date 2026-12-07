@@ -225,6 +225,10 @@ async function updateStatus() {
   try {
     const response = await fetch('/api/status', { signal: AbortSignal.timeout(5000) });
     const health = await response.json();
+    if (health.version) {
+      $('app-version').textContent = 'CS v' + health.version;
+      $('app-version').hidden = false;
+    }
     if (health.model) $('model-name').textContent = health.model.replace(/^qwen3\.5(?:-hermes)?:(\d+)b$/, 'Qwen3.5 $1B');
     ready = health.ready && health.ollama;
     serverBusy = Boolean(health.busy);
