@@ -23,6 +23,13 @@ let activeJob = null;
 const jobs = new Map();
 const jobIdPattern = /^[a-f0-9-]{36}$/;
 
+const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
+
+function isIdentityQuestion(prompt) {
+  const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return /^(?:(?:hai|halo|hei) )?(?:(?:kamu|anda|kau|lo|lu|cs|central studio) (?:itu )?siapa|siapa(?: sebenarnya)? (?:kamu|anda|kau|lo|lu|cs|central studio)|(?:siapa|apa) nama(?:mu| kamu| anda)|(?:siapa yang (?:membuat|mengembangkan) (?:kamu|anda|cs|central studio))|who are you|what is your name|who (?:made|developed) you|perkenalkan diri(?:mu| kamu| anda)?)(?: (?:sih|ya|sebenarnya|dong|nih))?$/.test(question);
+}
+
 function json(response, status, data) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(data));
@@ -32,7 +39,7 @@ async function fastReply(job, prompt, history) {
   try {
     job.phase = 'processing';
     const messages = [
-      { role: 'system', content: 'Namamu Central. Jawab dalam bahasa Indonesia. Jawab langsung berdasarkan informasi yang tersedia. Jika tugas memerlukan file, terminal, atau memori Hermes, arahkan pengguna ke mode Kerja.' },
+      { role: 'system', content: identityText + ' Jawab dalam bahasa Indonesia. Jawab langsung berdasarkan informasi yang tersedia. Jika tugas memerlukan file, terminal, atau memori Hermes, arahkan pengguna ke mode Kerja.' },
       ...history,
       { role: 'user', content: prompt },
     ];
@@ -86,6 +93,12 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
+  if (isIdentityQuestion(prompt)) {
+    job.phase = 'done';
+    job.text = identityText;
+    job.result = { text: identityText };
+    return json(response, 202, job);
+  }
   activeJob = job;
   if (mode === 'fast') {
     const recent = history.slice(-10).filter((turn) => turn && ['user', 'assistant'].includes(turn.role) && typeof turn.content === 'string')
