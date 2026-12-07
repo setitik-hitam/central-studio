@@ -1,0 +1,204 @@
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+import { readFile, access } from 'node:fs/promises';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = dirname(fileURLToPath(import.meta.url));
+const selectedModel = await readFile(join(root, 'selected-model.txt'), 'utf8')
+  .then((value) => value.trim(), () => '');
+const localModel = selectedModel || 'qwen3.5-hermes:4b';
+const appVersion = JSON.parse(await readFile(join(root, 'version.json'), 'utf8')).version;
+const workspace = process.env.HERMES_STUDIO_WORKSPACE || join(process.env.USERPROFILE, 'Documents');
+const executable = join(process.env.LOCALAPPDATA, 'hermes', 'bin', 'hermes.exe');
+const origin = 'http://127.0.0.1:8765';
+const assets = new Map([
+  ['/', ['index.html', 'text/html']],
+  ['/style.css', ['style.css', 'text/css']],
+  ['/app.js', ['app.js', 'text/javascript']],
+]);
+let activeJob = null;
+const jobs = new Map();
+const jobIdPattern = /^[a-f0-9-]{36}$/;
+
+function json(response, status, data) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(JSON.stringify(data));
+}
+
+async function fastReply(job, prompt, history) {
+  try {
+    job.phase = 'processing';
+    const messages = [
+      { role: 'system', content: 'Namamu Central. Jawab dalam bahasa Indonesia. Jawab langsung berdasarkan informasi yang tersedia. Jika tugas memerlukan file, terminal, atau memori Hermes, arahkan pengguna ke mode Kerja.' },
+      ...history,
+      { role: 'user', content: prompt },
+    ];
+    const response = await fetch('http://127.0.0.1:11434/api/chat', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: localModel, messages, think: false, stream: true }),
+      signal: AbortSignal.timeout(600000),
+    });
+    if (!response.ok || !response.body) throw new Error('Model lokal tidak dapat menjawab. Periksa Ollama.');
+    const lines = createInterface({ input: Readable.fromWeb(response.body) });
+    let complete = false;
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      const item = JSON.parse(line);
+      if (item.error) throw new Error(item.error);
+      if (item.message?.content) {
+        job.phase = 'writing';
+        job.text += item.message.content;
+      }
+      complete ||= item.done === true;
+    }
+    if (!complete) throw new Error('Sambungan ke model lokal terputus sebelum jawaban selesai.');
+    job.result = { text: job.text };
+  } catch (error) {
+    job.result = { error: error.name === 'TimeoutError' ? 'Model lokal melewati batas waktu 10 menit.' : error.message };
+  } finally {
+    job.phase = 'done';
+    activeJob = null;
+  }
+}
+
+async function chat(request, response) {
+  if (request.headers.origin !== origin || request.headers['x-hermes-studio'] !== '1') {
+    return json(response, 403, { error: 'Permintaan harus berasal dari Hermes Studio.' });
+  }
+  let body = '';
+  request.setEncoding('utf8');
+  for await (const part of request) {
+    body += part;
+    if (body.length > 50_000) return json(response, 413, { error: 'Pesan terlalu panjang.' });
+  }
+  let input;
+  try { input = JSON.parse(body); } catch { return json(response, 400, { error: 'Pesan tidak valid.' }); }
+  const { prompt, sessionId, jobId, mode = 'work', history = [] } = input || {};
+  if (typeof prompt !== 'string' || !prompt.trim() || typeof jobId !== 'string' || !jobIdPattern.test(jobId) ||
+      !['fast', 'work'].includes(mode) || (sessionId && !/^local-[a-f0-9]{64}$/.test(sessionId)) || !Array.isArray(history)) {
+    return json(response, 400, { error: 'Pesan atau sesi tidak valid.' });
+  }
+  if (jobs.has(jobId)) return json(response, 202, jobs.get(jobId));
+  if (activeJob) return json(response, 409, { error: 'Central masih mengerjakan pesan lain.' });
+  while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
+  const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
+  jobs.set(jobId, job);
+  activeJob = job;
+  if (mode === 'fast') {
+    const recent = history.slice(-10).filter((turn) => turn && ['user', 'assistant'].includes(turn.role) && typeof turn.content === 'string')
+      .map(({ role, content }) => ({ role, content: content.slice(-1000) }));
+    void fastReply(job, prompt, recent);
+    return json(response, 202, job);
+  }
+  const args = ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'];
+  if (selectedModel) {
+    args.push('--model', localModel, '--provider', 'custom', '--base-url', 'http://127.0.0.1:11434/v1');
+  }
+  if (input.deep === true) args.push('--reasoning', 'low');
+  if (sessionId) args.push('--resume', sessionId);
+  const child = spawn(executable, args, { cwd: workspace, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } });
+  child.stdin.on('error', () => {});
+  child.stdin.end(prompt);
+  child.stderr.resume();
+  const lines = createInterface({ input: child.stdout });
+  lines.on('line', (line) => {
+    let event;
+    try { event = JSON.parse(line); } catch { return; }
+    if (event.type === 'result') {
+      job.result = { text: event.text, sessionId: event.session_id, error: event.exit_code ? (event.error || 'Central tidak dapat menyelesaikan pesan ini.') : '' };
+    } else if (event.type === 'tool_use') {
+      job.phase = 'tool';
+      job.tool = event.name;
+    } else if (event.type === 'tool_result') {
+      job.phase = 'reviewing';
+    } else if (event.type === 'text') {
+      job.phase = 'writing';
+      job.text += event.text;
+    } else if (event.type === 'system') {
+      job.phase = 'processing';
+    }
+  });
+  child.on('error', () => {
+    job.result ??= { error: 'Central gagal dijalankan. Periksa instalasi Hermes di laptop.' };
+  });
+  child.on('close', () => {
+    job.result ??= { error: 'Central berhenti sebelum menjawab. Pastikan Ollama aktif, lalu coba lagi.' };
+    job.phase = 'done';
+    activeJob = null;
+  });
+  return json(response, 202, job);
+}
+
+async function availableUpdate() {
+  try {
+    const response = await fetch('https://raw.githubusercontent.com/setitik-hitam/central-studio/main/version.json', {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const { version } = await response.json();
+    if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return null;
+    const current = appVersion.split('.').map(Number);
+    const incoming = version.split('.').map(Number);
+    const firstDifference = incoming.findIndex((part, index) => part !== current[index]);
+    return firstDifference >= 0 && incoming[firstDifference] > current[firstDifference] ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+const server = createServer(async (request, response) => {
+  if (request.headers.host !== '127.0.0.1:8765') return json(response, 403, { error: 'Gunakan alamat lokal Hermes Studio.' });
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
+  try {
+    if (request.method === 'POST' && request.url === '/api/chat') return await chat(request, response);
+    if (request.method === 'GET' && request.url.startsWith('/api/chat/')) {
+      const id = request.url.slice('/api/chat/'.length);
+      if (request.headers['x-hermes-studio'] !== '1') return json(response, 403, { error: 'Permintaan harus berasal dari Central Studio.' });
+      return jobs.has(id) ? json(response, 200, jobs.get(id)) : json(response, 404, { error: 'Status pesan tidak tersedia. Server mungkin telah dimulai ulang.' });
+    }
+    if (request.method === 'GET' && request.url === '/api/update') {
+      return json(response, 200, { version: await availableUpdate() });
+    }
+    if (request.method === 'GET' && request.url === '/api/status') {
+      const ready = await access(executable).then(() => true, () => false);
+      const ollama = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(3000) })
+        .then((result) => result.ok, () => false);
+      return json(response, 200, { ready, ollama, model: localModel, busy: Boolean(activeJob) });
+    }
+    const asset = request.method === 'GET' && assets.get(request.url);
+    if (!asset) return json(response, 404, { error: 'Halaman tidak ditemukan.' });
+    const contents = await readFile(join(root, asset[0]));
+    response.writeHead(200, { 'Content-Type': asset[1] + '; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(contents);
+  } catch {
+    if (!response.headersSent) json(response, 500, { error: 'Terjadi masalah pada server lokal.' });
+    else response.end();
+  }
+});
+
+function openBrowser() {
+  const browser = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', origin], { windowsHide: true, stdio: 'ignore', detached: true });
+  browser.on('error', () => {});
+  browser.unref();
+}
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE' && process.argv.includes('--open')) {
+    fetch(origin + '/api/status').then(async (result) => {
+      const status = await result.json();
+      if (result.ok && typeof status.ready === 'boolean' && typeof status.ollama === 'boolean') openBrowser();
+      else throw error;
+    }).catch(() => { console.error(error.message); process.exitCode = 1; });
+  } else {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+});
+server.listen(8765, '127.0.0.1', () => {
+  console.log('Hermes Studio · ' + origin);
+  if (process.argv.includes('--open')) openBrowser();
+});

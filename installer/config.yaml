@@ -1,0 +1,20 @@
+model:
+  default: qwen3.5-hermes:4b
+  provider: custom
+  base_url: http://127.0.0.1:11434/v1
+  context_length: 65536
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+  write_approval: false
+  nudge_interval: 1
+auxiliary:
+  background_review:
+    enabled: true
+    provider: main
+  compression:
+    provider: main
+agent:
+  reasoning_effort: none
+platform_toolsets:
+  cli: [file, terminal, memory, skills, session_search, todo]

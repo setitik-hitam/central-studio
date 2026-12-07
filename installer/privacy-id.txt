@@ -1,0 +1,24 @@
+﻿KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
+Central Studio 1.0.4
+
+Tentang Central Studio
+Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Aplikasi ini menggunakan model Qwen melalui Ollama dan memanfaatkan Hermes Agent untuk mode Kerja.
+
+Fungsi dan batasan AI
+Mode Cepat membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Mode Kerja dapat membantu menangani tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu. AI dapat menghasilkan informasi yang keliru, tidak lengkap, atau kedaluwarsa. Periksa hasil dan perubahan file sebelum mengandalkannya, terutama untuk keputusan penting. Untuk keputusan medis, hukum, atau keuangan, mintalah penilaian tenaga profesional yang sesuai.
+
+Yang akan dipasang
+Installer menyalin Central Studio ke akun Windows kamu, membuat pintasan menu Start dan, jika dipilih, pintasan desktop. Jika diperlukan, installer memasang Node.js, Ollama, dan Hermes Agent, serta mengunduh satu model Qwen3.5 sesuai pilihan kamu (2B, 4B, atau 9B). Perkiraan ukuran setiap pilihan ditampilkan sebelum pemasangan. Aplikasi menggunakan Microsoft Edge untuk menampilkan antarmuka.
+
+Koneksi internet
+Saat aplikasi dibuka dan selama jendela aktif, Central Studio memeriksa versi publik di GitHub. Jika ada versi baru, tombol pembaruan menawarkan unduhan installer. Kamu tetap menjalankan installer dan menyetujui pemasangan.
+Saat mengunduh komponen, installer terhubung melalui WinGet, installer Hermes Agent, dan layanan model Ollama. Layanan unduhan dapat menerima alamat IP dan informasi teknis permintaan sesuai kebijakan masing-masing.
+
+Data saat menggunakan aplikasi
+Mode Cepat mengirim pesan ke Ollama yang berjalan di komputer ini. Riwayat chat disimpan di profil Edge khusus Central Studio. Dalam mode Kerja, Hermes Agent dapat membaca dan mengubah file, menjalankan perintah dengan izin akun Windows kamu, serta menyimpan sesi dan memori, bergantung pada konfigurasi Hermes. Folder kerja awal adalah Dokumen. Model pilihan dijalankan melalui Ollama lokal. Alat atau pengaturan tambahan yang kamu aktifkan di Hermes dapat terhubung ke layanan eksternal.
+
+Penghapusan aplikasi
+Kamu bisa menghapus Central Studio melalui Settings > Apps > Installed apps. Uninstall menghapus aplikasi dan pintasan yang dipasang. Profil browser, riwayat chat, data Hermes, model, dan dependensi seperti Node.js dan Ollama tetap tersimpan.
+
+Persetujuan
+Dengan memilih "Saya setuju dan ingin memasang", kamu menyetujui pemasangan aplikasi, penyiapan komponen yang diperlukan, dan unduhan yang dijelaskan di atas. Jika tidak setuju, batalkan pemasangan.

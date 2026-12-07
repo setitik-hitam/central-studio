@@ -1,0 +1,24 @@
+# Central Studio
+
+Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Mode **Cepat** membantu menjawab pertanyaan dan mengolah teks. Mode **Kerja** menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal. Periksa jawaban dan perubahan yang dibuat AI sebelum mengandalkannya.
+
+## Pasang di Windows
+
+1. Unduh [Central-Studio-Setup.exe](https://github.com/setitik-hitam/central-studio/raw/refs/heads/main/Central-Studio-Setup.exe).
+2. Buka installer, baca kebijakan privasi dan disclaimer AI, lalu beri persetujuan.
+3. Pilih model Qwen3.5 **2B** (2,7–3,1 GB), **4B** (3,3–4,0 GB), atau **9B** (6,6–7,6 GB). Installer memakai kembali model yang sudah tersedia.
+4. Setelah selesai, buka **Central Studio** dari menu Start.
+
+Installer membutuhkan Windows 64-bit dan Microsoft Edge. Pemasangan pertama memerlukan internet untuk dependensi dan model yang belum tersedia. Installer belum ditandatangani secara digital.
+
+## Uninstall
+
+Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
+
+## Build installer
+
+Buka `installer/installer.iss` di Inno Setup 6.7 dan pilih **Compile**. Hasilnya adalah `Central-Studio-Setup.exe` di root repo.
+
+## Pembaruan
+
+Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru** untuk mengunduh installer, lalu jalankan installer untuk menyetujui pembaruan.

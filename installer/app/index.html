@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111611">
+  <title>Central Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><span class="mark" aria-hidden="true">C</span><div>Central <span>Studio</span><small>RUANG KERJA LOKAL</small></div></div>
+      <button class="new-chat" id="new-chat"><span aria-hidden="true">＋</span> Percakapan baru</button>
+      <div class="history-label">RIWAYAT</div>
+      <div class="history-panel">
+        <nav class="history" id="history" aria-label="Riwayat percakapan"></nav>
+        <details class="archive" id="archive" hidden>
+          <summary>Arsip <span id="archive-count"></span></summary>
+          <nav class="history" id="archived-chats" aria-label="Percakapan diarsipkan"></nav>
+        </details>
+      </div>
+      <div class="sidebar-footer"><div class="model-icon" aria-hidden="true">◈</div><div><strong id="model-name">Qwen3.5</strong><small>Ollama · Model lokal</small></div></div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <button class="menu" id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Buka riwayat">☰</button>
+        <span class="chat-title" id="chat-title">Percakapan baru</span>
+        <a class="update-link" id="update-link" href="https://github.com/setitik-hitam/central-studio/raw/refs/heads/main/Central-Studio-Setup.exe" target="_blank" rel="noopener noreferrer" hidden>Ada update terbaru</a>
+        <div class="status" id="status" role="status"><span></span> Memeriksa koneksi</div>
+      </header>
+      <section class="viewport" id="viewport" aria-label="Isi percakapan">
+        <div class="welcome" id="welcome">
+          <div class="hero">
+            <div class="hero-inner">
+              <div class="hero-label"><span aria-hidden="true">✳</span> CENTRAL</div>
+              <h1>Mau mengerjakan<br>apa hari ini?</h1>
+              <p>Diskusikan ide, baca kode, atau mulai tugas baru bersama Central.</p>
+            </div>
+            <div class="orbit" aria-hidden="true"><i></i><b>✳</b></div>
+          </div>
+          <div class="suggestion-label">MULAI DARI SINI</div>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Bantu saya memahami struktur proyek ini dan jelaskan file pentingnya secara singkat."><span class="suggestion-icon" aria-hidden="true">⌘</span><strong>Pahami proyek</strong><small>Kenali struktur dan file penting</small></button>
+            <button class="suggestion" data-prompt="Bantu saya menelusuri bug. Tanyakan dulu gejala dan langkah yang memicunya."><span class="suggestion-icon" aria-hidden="true">◎</span><strong>Telusuri bug</strong><small>Cari akar masalah langkah demi langkah</small></button>
+            <button class="suggestion" data-prompt="Bantu saya merancang fitur baru. Tanyakan dulu kebutuhan dan hasil yang saya inginkan."><span class="suggestion-icon" aria-hidden="true">✦</span><strong>Rancang fitur</strong><small>Ubah ide jadi rencana kerja</small></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite" hidden></div>
+      </section>
+      <div class="compose-area">
+        <form class="composer" id="composer">
+          <label class="sr-only" for="prompt">Pesan untuk Central</label>
+          <textarea id="prompt" rows="2" maxlength="24000" placeholder="Tulis pesan untuk Central…" required></textarea>
+          <div class="mode-controls">
+            <label for="mode">Mode</label>
+            <select id="mode" aria-describedby="mode-detail">
+              <option value="work">Kerja</option>
+              <option value="fast">Cepat</option>
+            </select>
+            <label id="deep-label"><input id="deep" type="checkbox"> Analisis mendalam</label>
+            <span id="mode-detail">File, terminal, dan memori Hermes.</span>
+          </div>
+          <div class="compose-controls"><span id="activity" role="status">Enter untuk kirim · Shift+Enter untuk baris baru</span><button type="submit" id="send">Kirim <span aria-hidden="true">✦</span></button></div>
+        </form>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
