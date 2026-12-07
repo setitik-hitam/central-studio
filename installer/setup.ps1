@@ -28,6 +28,42 @@ function Show-SetupStatus([string]$Message) {
     [Console]::WriteLine("CENTRAL_PROGRESS: $Message")
 }
 
+function Install-Model([string]$Model) {
+    $request = [Net.WebRequest]::CreateHttp('http://127.0.0.1:11434/api/pull')
+    $request.Method = 'POST'
+    $request.ContentType = 'application/json'
+    $request.ReadWriteTimeout = 120000
+    $body = [Text.Encoding]::UTF8.GetBytes((@{ model = $Model; stream = $true } | ConvertTo-Json -Compress))
+    $request.ContentLength = $body.Length
+    $upload = $request.GetRequestStream()
+    try { $upload.Write($body, 0, $body.Length) }
+    finally { $upload.Dispose() }
+    $response = $request.GetResponse()
+    $reader = New-Object IO.StreamReader($response.GetResponseStream())
+    $previousStatus = ''
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if (!$line.Trim()) { continue }
+            $event = ConvertFrom-Json -InputObject $line
+            if ($event.error) { throw "Ollama: $($event.error)" }
+            if ($event.status -eq 'success') { return }
+            $status = "Menyiapkan $Model..."
+            if ($event.total -ge 1MB) {
+                $percent = [Math]::Min(100, [Math]::Floor(100 * [double]$event.completed / $event.total))
+                $status = "Mengunduh ${Model}. Bagian aktif: $percent%."
+            }
+            if ($status -ne $previousStatus) {
+                Show-SetupStatus $status
+                $previousStatus = $status
+            }
+        }
+        throw "Unduhan $Model terputus sebelum selesai."
+    } finally {
+        $reader.Dispose()
+        $response.Dispose()
+    }
+}
+
 function Install-Package([string]$id) {
     $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (!$winget) { throw 'Windows Package Manager (winget) diperlukan untuk memasang dependensi.' }
@@ -81,8 +117,7 @@ if ($ModelSize -eq '4b') { $selectedModel = 'qwen3.5-hermes:4b' }
 if ($models.name -notcontains $selectedModel) {
     if ($models.name -notcontains $baseModel) {
         Show-SetupStatus "Mengunduh $baseModel. Proses ini dapat memerlukan beberapa menit."
-        & $ollama pull $baseModel
-        if ($LASTEXITCODE -ne 0) { throw "Unduhan model $baseModel belum selesai." }
+        Install-Model $baseModel
     }
     if ($selectedModel -ne $baseModel) {
         Show-SetupStatus "Menyiapkan $selectedModel..."

@@ -2,7 +2,7 @@
 [Setup]
 AppId=CentralStudio.Desktop
 AppName={#AppName}
-AppVersion=1.0.4
+AppVersion=1.0.5
 AppPublisher=Central Computer
 LicenseFile=privacy-id.txt
 DefaultDirName={localappdata}\Central Studio\App
@@ -60,11 +60,20 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 [Code]
 var
   ModelPage: TInputOptionWizardPage;
+  DependencyStatus: TNewStaticText;
 
 procedure InitializeWizard;
 var
   InstalledModel: AnsiString;
 begin
+  DependencyStatus := TNewStaticText.Create(WizardForm);
+  DependencyStatus.Parent := WizardForm.PreparingPage;
+  DependencyStatus.SetBounds(ScaleX(12), ScaleY(24),
+    WizardForm.PreparingPage.ClientWidth - ScaleX(24), ScaleY(56));
+  DependencyStatus.AutoSize := False;
+  DependencyStatus.WordWrap := True;
+  DependencyStatus.Font.Style := [fsBold];
+  DependencyStatus.Caption := 'Memulai penyiapan Central Studio...';
   ModelPage := CreateInputOptionPage(wpLicense, 'Pilih model AI',
     'Pilih satu model untuk mode Cepat dan Kerja.',
     'Ukuran berikut adalah perkiraan unduhan model. Model yang sudah tersedia di Ollama akan digunakan kembali. Model lebih besar umumnya membutuhkan lebih banyak RAM.',
@@ -107,8 +116,8 @@ begin
   if Pos('CENTRAL_PROGRESS: ', Line) = 1 then begin
     Status := Copy(Line, Length('CENTRAL_PROGRESS: ') + 1, Length(Line));
     Log(Status);
-    WizardForm.PreparingLabel.Caption := Status;
-    WizardForm.PreparingLabel.Update;
+    DependencyStatus.Caption := Status;
+    DependencyStatus.Update;
   end else if Error then
     Log(Line);
 end;
