@@ -16,6 +16,7 @@ const executable = join(process.env.LOCALAPPDATA, 'hermes', 'bin', 'hermes.exe')
 const origin = 'http://127.0.0.1:8765';
 const assets = new Map([
   ['/', ['index.html', 'text/html']],
+  ['/favicon.ico', ['Central.ico', 'image/x-icon']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
 ]);
@@ -185,7 +186,7 @@ const server = createServer(async (request, response) => {
     const asset = request.method === 'GET' && assets.get(request.url);
     if (!asset) return json(response, 404, { error: 'Halaman tidak ditemukan.' });
     const contents = await readFile(join(root, asset[0]));
-    response.writeHead(200, { 'Content-Type': asset[1] + '; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.writeHead(200, { 'Content-Type': asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1], 'Cache-Control': 'no-store' });
     response.end(contents);
   } catch {
     if (!response.headersSent) json(response, 500, { error: 'Terjadi masalah pada server lokal.' });
