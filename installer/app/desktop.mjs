@@ -48,3 +48,4 @@ if (!(await available())) {
   if (!(await available())) process.exit(1);
 }
 await launch(edge, ['--app=' + url, '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check']);
+await launch(fileURLToPath(new URL('./CentralTaskbar.exe', import.meta.url)), [profile]);

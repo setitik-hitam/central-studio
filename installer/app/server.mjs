@@ -151,15 +151,18 @@ async function availableUpdate() {
     const response = await fetch('https://raw.githubusercontent.com/setitik-hitam/central-studio/main/version.json', {
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return null;
+    if (!response.ok) return { checked: false, version: null };
     const { version } = await response.json();
-    if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return null;
+    if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) return { checked: false, version: null };
     const current = appVersion.split('.').map(Number);
     const incoming = version.split('.').map(Number);
     const firstDifference = incoming.findIndex((part, index) => part !== current[index]);
-    return firstDifference >= 0 && incoming[firstDifference] > current[firstDifference] ? version : null;
+    return {
+      checked: true,
+      version: firstDifference >= 0 && incoming[firstDifference] > current[firstDifference] ? version : null,
+    };
   } catch {
-    return null;
+    return { checked: false, version: null };
   }
 }
 
@@ -175,7 +178,7 @@ const server = createServer(async (request, response) => {
       return jobs.has(id) ? json(response, 200, jobs.get(id)) : json(response, 404, { error: 'Status pesan tidak tersedia. Server mungkin telah dimulai ulang.' });
     }
     if (request.method === 'GET' && request.url === '/api/update') {
-      return json(response, 200, { version: await availableUpdate() });
+      return json(response, 200, await availableUpdate());
     }
     if (request.method === 'GET' && request.url === '/api/status') {
       const ready = await access(executable).then(() => true, () => false);

@@ -392,16 +392,22 @@ setInterval(updateStatus, 5000);
 const pendingChat = chats.find((chat) => chat.pending);
 if (pendingChat) track(pendingChat);
 async function checkForUpdate() {
+  const link = $('update-link');
+  const state = $('update-state');
+  let version = null;
+  let checked = false;
   try {
     const response = await fetch('/api/update', { signal: AbortSignal.timeout(7000) });
-    if (!response.ok) return;
-    const { version } = await response.json();
-    const link = $('update-link');
-    link.hidden = !version;
-    if (version) link.textContent = 'Ada update terbaru (' + version + ')';
+    if (response.ok) ({ checked, version } = await response.json());
   } catch {
-    // The local app remains available without GitHub.
+    // A failed check must not look like a confirmed up-to-date installation.
   }
+
+  const updateAvailable = checked && Boolean(version);
+  link.hidden = !updateAvailable;
+  if (updateAvailable) link.textContent = 'Ada update terbaru (' + version + ')';
+  state.textContent = checked ? (updateAvailable ? 'Ada update terbaru (' + version + ')' : 'Sudah versi terbaru') : 'Pembaruan belum bisa diperiksa';
+  state.classList.toggle('sr-only', updateAvailable);
 }
 
 checkForUpdate();

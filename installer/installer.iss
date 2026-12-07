@@ -2,7 +2,7 @@
 [Setup]
 AppId=CentralStudio.Desktop
 AppName={#AppName}
-AppVersion=1.0.8
+AppVersion=1.0.9
 AppPublisher=Central Computer
 LicenseFile=privacy-id.txt
 DefaultDirName={localappdata}\Central Studio\App
@@ -48,8 +48,8 @@ Source: "stop-server.ps1"; DestDir: "{app}"
 Name: desktopicon; Description: "Buat pintasan di desktop"
 
 [Icons]
-Name: "{group}\Central Studio"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\Central.ico"
-Name: "{userdesktop}\Central Studio"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\Central.ico"; Tasks: desktopicon
+Name: "{group}\Central Studio"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\Central.ico"; AppUserModelID: "CentralComputer.CentralStudio"
+Name: "{userdesktop}\Central Studio"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\Central.ico"; AppUserModelID: "CentralComputer.CentralStudio"; Tasks: desktopicon
 
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; WorkingDir: "{app}"; Description: "Buka Central Studio"; Flags: postinstall nowait skipifsilent

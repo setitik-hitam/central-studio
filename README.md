@@ -17,7 +17,7 @@ Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. 
 
 ## Build installer
 
-Buka `installer/installer.iss` di Inno Setup 6.7 dan pilih **Compile**. Hasilnya adalah `Central-Studio-Setup.exe` di root repo.
+Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windows dengan Inno Setup 6.7. Gunakan parameter `-Compiler` jika lokasi Inno Setup berbeda. Hasilnya adalah `Central-Studio-Setup.exe` di root repo.
 
 ## Pembaruan
 
