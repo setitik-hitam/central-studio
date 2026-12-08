@@ -1,14 +1,14 @@
 {
   "schema": 1,
-  "version": "1.0.18",
+  "version": "1.0.19",
   "generation": "195487e06ce514a6eed3326d2f30f251a2f792c6f2cd672024c543f4f861d8f3",
   "files": {
     "app.js": "b8b716c58dfb784ca1a81fe6364aeb3d294f954324f91fa3c7d02747271d84a7",
-    "company-profile.mjs": "b2758527f3253e576cdd42c37d72acb397f672cb150e17e198f5dda7c637ddd3",
-    "index.html": "7fb5c7e41b13df4b85e549327e07170cb749e9b2b35db72b78bf0d66aa05978b",
+    "company-profile.mjs": "1f325ac4223bb1212742c12be99382126a873faa46827cecb77bec59f4a5780b",
+    "index.html": "2e541f8ba2ef20b8799e7012e1a6548dfab91054773ce3e3e3b889f4673ee697",
     "patch-update.mjs": "eb206b9c7361a9a75285303082c766aba4e23864d19d0874a611245aaac7a552",
     "server.mjs": "21cd0f53386c5bb2a6d5d8043c02ccef4ed9bb65aacce9d81562cf7aec2f0614",
-    "style.css": "daa90dda95b39878efa62e75f548473d2b3a8246b6dd1493b892b14a57198e6d",
+    "style.css": "d0e7aa99fc525556800f34ab9a3e071e91a2107d5beb752f328669007cf779ea",
     "updater.mjs": "a1fd344768f04c1d6f05f78cc8e4349f5ed6f8759a8a6d44da8aa35742aabbcb"
   }
 }

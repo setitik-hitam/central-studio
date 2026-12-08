@@ -82,6 +82,9 @@ function findBranch(question) {
 
 export function companyAnswer(prompt, history = []) {
   const question = normalize(prompt);
+  if (/^(?:(?:minta |butuh )?bantuan (?:cs|central studio)|(?:kontak|nomor|whatsapp|wa) bantuan(?: (?:cs|central studio))?|(?:cs|central studio) (?:bermasalah|error) (?:hubungi siapa|lapor ke mana)|cara (?:menghubungi bantuan|lapor masalah) (?:cs|central studio))$/.test(question)) {
+    return 'Untuk bantuan pemasangan, pembaruan, atau penggunaan Central Studio, hubungi WhatsApp Central Computer Lhokseumawe di ' + branches[0].phone + '. Buka tautan Bantuan via WhatsApp di bilah samping aplikasi.';
+  }
   const previous = history.filter((turn) => turn?.role === 'user' && typeof turn.content === 'string').at(-1);
   const precedingQuestion = previous ? normalize(previous.content) : '';
   const named = subject.test(question);

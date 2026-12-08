@@ -23,6 +23,10 @@ Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windo
 
 Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Untuk rilis yang kompatibel, aplikasi mengunduh file yang berubah saja. Setelah siap, klik **Restart CS**. Rilis yang mengubah komponen pemasangan menggunakan installer lengkap.
 
+## Bantuan
+
+Untuk bantuan pemasangan, penggunaan, atau pembaruan, pilih **Bantuan via WhatsApp** di bilah samping Central Studio. [WhatsApp Central Computer Lhokseumawe](https://wa.me/628116300315)
+
 ## Tentang Central Computer
 
 **Pusat Komputer & Gadget**
