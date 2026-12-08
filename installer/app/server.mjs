@@ -2,14 +2,18 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, access } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { companyAnswer } from './company-profile.mjs';
 import { newerVersion, openInstaller, prepareUpdate } from './updater.mjs';
+import { activateRuntime } from './patch-update.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const selectedModel = await readFile(join(root, 'selected-model.txt'), 'utf8')
+const installRoot = process.env.CENTRAL_STUDIO_INSTALL_ROOT || root;
+const selectedModel = await readFile(join(installRoot, 'selected-model.txt'), 'utf8')
   .then((value) => value.trim(), () => '');
 const localModel = selectedModel || 'qwen3.5-hermes:4b';
 const appVersion = JSON.parse(await readFile(join(root, 'version.json'), 'utf8')).version;
@@ -24,6 +28,8 @@ const assets = new Map([
 ]);
 let activeJob = null;
 let updating = false;
+let restarting = false;
+let stagedUpdate = null;
 const jobs = new Map();
 const jobIdPattern = /^[a-f0-9-]{36}$/;
 
@@ -99,6 +105,7 @@ async function chat(request, response) {
   if (request.headers.origin !== origin || request.headers['x-hermes-studio'] !== '1') {
     return json(response, 403, { error: 'Permintaan harus berasal dari Hermes Studio.' });
   }
+  if (restarting) return json(response, 409, { error: 'Central Studio sedang dimulai ulang.' });
   let body = '';
   request.setEncoding('utf8');
   for await (const part of request) {
@@ -176,6 +183,7 @@ async function chat(request, response) {
 }
 
 async function availableUpdate() {
+  if (stagedUpdate) return { checked: true, version: stagedUpdate.version, ready: true };
   try {
     return { checked: true, version: await newerVersion(appVersion) };
   } catch {
@@ -192,12 +200,17 @@ async function installUpdate(request, response) {
       ? 'Installer sedang disiapkan atau sudah terbuka.'
       : 'Tunggu sampai Central selesai menangani pesan.' });
   }
+  if (stagedUpdate) return json(response, 200, { version: stagedUpdate.version, location: 'restart' });
 
   updating = true;
   let opened = false;
   try {
-    const update = await prepareUpdate(appVersion);
+    const update = await prepareUpdate(appVersion, { base: installRoot, runtime: root });
     if (!update) return json(response, 409, { error: 'Central Studio sudah versi terbaru.' });
+    if (update.patch) {
+      stagedUpdate = update;
+      return json(response, 202, { version: update.version, location: 'restart', changed: update.patch.changed });
+    }
     if (activeJob) return json(response, 409, { error: 'Tunggu sampai Central selesai menangani pesan.' });
     const { closed, location } = await openInstaller(update.bytes);
     opened = true;
@@ -208,6 +221,60 @@ async function installUpdate(request, response) {
   } finally {
     if (!opened) updating = false;
   }
+}
+
+async function launchRuntime(directory) {
+  const child = spawn(process.execPath, [join(directory, 'server.mjs')], {
+    env: { ...process.env, CENTRAL_STUDIO_INSTALL_ROOT: installRoot },
+    detached: true, windowsHide: true, stdio: 'ignore',
+  });
+  await once(child, 'spawn');
+  return child;
+}
+
+async function replaceRuntime(update) {
+  let replacement;
+  try {
+    await new Promise((resolve) => server.close(resolve));
+    replacement = await launchRuntime(update.patch.directory);
+    for (let attempt = 0; attempt < 32 && replacement.exitCode === null; attempt++) {
+      try {
+        const status = await fetch(origin + '/api/runtime', { signal: AbortSignal.timeout(500) });
+        if (status.ok && (await status.json()).version === update.version) {
+          await activateRuntime(installRoot, update.version);
+          replacement.unref();
+          return;
+        }
+      } catch (error) {
+        if (error.code && error.code !== 'ECONNREFUSED') throw error;
+      }
+      await delay(250);
+    }
+    throw Error('Versi baru gagal dijalankan.');
+  } catch (error) {
+    console.error(error.message);
+    if (replacement && replacement.exitCode === null) {
+      const exited = once(replacement, 'exit');
+      replacement.kill();
+      await exited;
+    }
+    const fallback = await launchRuntime(root);
+    fallback.unref();
+  }
+}
+
+function restartUpdate(request, response) {
+  if (request.headers.origin !== origin || request.headers['x-hermes-studio'] !== '1') {
+    return json(response, 403, { error: 'Mulai ulang hanya dapat dijalankan dari Central Studio.' });
+  }
+  if (!stagedUpdate || activeJob || updating || restarting) {
+    return json(response, 409, { error: activeJob
+      ? 'Tunggu sampai Central selesai menangani pesan.'
+      : 'Pembaruan belum siap untuk dimulai ulang.' });
+  }
+  restarting = true;
+  response.once('finish', () => { void replaceRuntime(stagedUpdate).catch(console.error); });
+  return json(response, 202, { version: stagedUpdate.version });
 }
 
 const server = createServer(async (request, response) => {
@@ -222,8 +289,14 @@ const server = createServer(async (request, response) => {
       return jobs.has(id) ? json(response, 200, jobs.get(id)) : json(response, 404, { error: 'Status pesan tidak tersedia. Server mungkin telah dimulai ulang.' });
     }
     if (request.method === 'POST' && request.url === '/api/update') return await installUpdate(request, response);
+    if (request.method === 'POST' && request.url === '/api/update/restart') return restartUpdate(request, response);
     if (request.method === 'GET' && request.url === '/api/update') {
       return json(response, 200, await availableUpdate());
+    }
+    if (request.method === 'GET' && request.url === '/api/runtime') {
+      const active = root === installRoot || await readFile(join(installRoot, 'active-update.txt'), 'utf8')
+        .then((text) => text.trim() === appVersion, () => false);
+      return json(response, 200, { active, version: appVersion });
     }
     if (request.method === 'GET' && request.url === '/api/status') {
       const ready = await access(executable).then(() => true, () => false);

@@ -17,11 +17,11 @@ Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. 
 
 ## Build installer
 
-Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windows dengan Inno Setup 6.7. Gunakan parameter `-Compiler` jika lokasi Inno Setup berbeda. Hasilnya adalah `Central-Studio-Setup.exe` di root repo.
+Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windows dengan Inno Setup 6.7. Gunakan parameter `-Compiler` jika lokasi Inno Setup berbeda. Publikasikan `Central-Studio-Setup.exe`, `version.json`, `patch-manifest.json`, dan sumber rilis dalam commit yang sama. Pertahankan perubahan nomor versi di `installer.iss`, kebijakan privasi, dan `version.json` agar konsisten.
 
 ## Pembaruan
 
-Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Aplikasi mengunduh dan membuka installer untuk kamu tinjau. Jika Windows belum membuka pemasang, Central Studio menampilkan file yang sudah diunduh di File Explorer.
+Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Untuk rilis yang kompatibel, aplikasi mengunduh file yang berubah saja. Setelah siap, klik **Restart CS**. Rilis yang mengubah komponen pemasangan menggunakan installer lengkap.
 
 ## Tentang Central Computer
 

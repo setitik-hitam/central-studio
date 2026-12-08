@@ -392,6 +392,24 @@ setInterval(updateStatus, 5000);
 const pendingChat = chats.find((chat) => chat.pending);
 if (pendingChat) track(pendingChat);
 let updateStarting = false;
+let updateReady = false;
+
+async function waitForNewVersion(version) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    await delay(500);
+    try {
+      const response = await fetch('/api/runtime', { signal: AbortSignal.timeout(600) });
+      const runtime = await response.json();
+      if (response.ok && runtime.active && runtime.version === version) {
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // The local server may be temporarily unavailable during restart.
+    }
+  }
+  throw Error('CS belum dapat membuka versi baru. Muat ulang untuk memeriksa versi yang berjalan.');
+}
 
 async function startUpdate() {
   if (updateStarting) return;
@@ -400,14 +418,22 @@ async function startUpdate() {
   updateStarting = true;
   button.disabled = true;
   state.classList.remove('sr-only');
-  state.textContent = 'Menyiapkan installer. Ikuti dialog Windows jika muncul.';
+  state.textContent = updateReady ? 'Memulai ulang Central Studio...' : 'Mengunduh file pembaruan...';
   try {
-    const response = await fetch('/api/update', { method: 'POST', headers, signal: AbortSignal.timeout(180000) });
+    const endpoint = updateReady ? '/api/update/restart' : '/api/update';
+    const response = await fetch(endpoint, { method: 'POST', headers, signal: AbortSignal.timeout(180000) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Pembaruan gagal disiapkan.');
-    state.textContent = result.location === 'folder'
-      ? 'Installer ' + result.version + ' siap. Jika jendela pemasang belum muncul, buka file yang dipilih di File Explorer.'
-      : 'Lanjutkan pemasangan versi ' + result.version + ' di jendela installer.';
+    if (updateReady) await waitForNewVersion(result.version);
+    else if (result.location === 'restart') {
+      updateReady = true;
+      button.textContent = 'Restart CS';
+      state.textContent = 'Versi ' + result.version + ' siap dipakai setelah restart.';
+    } else {
+      state.textContent = result.location === 'folder'
+        ? 'Installer ' + result.version + ' siap. Jika jendela pemasang belum muncul, buka file yang dipilih di File Explorer.'
+        : 'Lanjutkan pemasangan versi ' + result.version + ' di jendela installer.';
+    }
   } catch (error) {
     state.textContent = error.name === 'TimeoutError' ? 'Unduhan terlalu lama. Coba klik tombol lagi.' : error.message;
   } finally {
@@ -422,19 +448,22 @@ async function checkForUpdate() {
   const state = $('update-state');
   let version = null;
   let checked = false;
+  let staged = false;
   try {
     const response = await fetch('/api/update', { signal: AbortSignal.timeout(7000) });
-    if (response.ok) ({ checked, version } = await response.json());
+    if (response.ok) ({ checked, version, ready: staged } = await response.json());
   } catch {
     // A failed check must not look like a confirmed up-to-date installation.
   }
 
   if (updateStarting) return;
   const updateAvailable = checked && Boolean(version);
+  updateReady = updateAvailable && Boolean(staged);
   link.hidden = !updateAvailable;
-  if (updateAvailable) link.textContent = 'Ada update terbaru (' + version + ')';
-  state.textContent = checked ? (updateAvailable ? 'Ada update terbaru (' + version + ')' : 'Sudah versi terbaru') : 'Pembaruan belum bisa diperiksa';
-  state.classList.toggle('sr-only', updateAvailable);
+  if (updateAvailable) link.textContent = updateReady ? 'Restart CS' : 'Ada update terbaru (' + version + ')';
+  state.textContent = updateReady ? 'Versi ' + version + ' siap dipakai setelah restart.'
+    : checked ? (updateAvailable ? 'Ada update terbaru (' + version + ')' : 'Sudah versi terbaru') : 'Pembaruan belum bisa diperiksa';
+  state.classList.toggle('sr-only', updateAvailable && !updateReady);
 }
 
 $('update-link').addEventListener('click', startUpdate);

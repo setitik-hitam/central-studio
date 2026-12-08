@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "1.0.15",
+  "generation": "195487e06ce514a6eed3326d2f30f251a2f792c6f2cd672024c543f4f861d8f3",
+  "files": {
+    "app.js": "23e738249514e287f4aaea9f7ff5b5e9aa628e5e9f09eeb420221d9470fc227a",
+    "company-profile.mjs": "978f373d275460e5ac00c58ce95d09b3ab4c04a13b9ab803bbdb0826188f0ffc",
+    "index.html": "7fb5c7e41b13df4b85e549327e07170cb749e9b2b35db72b78bf0d66aa05978b",
+    "patch-update.mjs": "eb206b9c7361a9a75285303082c766aba4e23864d19d0874a611245aaac7a552",
+    "server.mjs": "7cefc00ee7eb555be2d17b85d5eab3d032b1d328eee813e764b4c211b81cd7b4",
+    "style.css": "daa90dda95b39878efa62e75f548473d2b3a8246b6dd1493b892b14a57198e6d",
+    "updater.mjs": "a1fd344768f04c1d6f05f78cc8e4349f5ed6f8759a8a6d44da8aa35742aabbcb"
+  }
+}

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isNewerVersion, stagePatch } from './patch-update.mjs';
 
 const repository = 'setitik-hitam/central-studio';
 const api = 'https://api.github.com/repos/' + repository;
@@ -19,17 +20,15 @@ async function fetchRelease(url, timeout, accept) {
 }
 
 export async function newerVersion(currentVersion, ref = 'main') {
-  const { version } = await (await fetchRelease(raw + ref + '/version.json', 5000)).json();
+  const cacheKey = ref === 'main' ? '?check=' + Math.floor(Date.now() / 60000) : '';
+  const { version } = await (await fetchRelease(raw + ref + '/version.json' + cacheKey, 5000)).json();
   if (typeof version !== 'string' || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version)) {
     throw new Error('Informasi versi GitHub tidak valid.');
   }
-  const current = currentVersion.split('.').map(Number);
-  const incoming = version.split('.').map(Number);
-  const difference = incoming.findIndex((part, index) => part !== current[index]);
-  return difference >= 0 && incoming[difference] > current[difference] ? version : null;
+  return isNewerVersion(version, currentVersion) ? version : null;
 }
 
-export async function prepareUpdate(currentVersion) {
+export async function prepareUpdate(currentVersion, paths) {
   const release = await fetchRelease(api + '/git/ref/heads/main', 10000, 'application/vnd.github+json');
   const { object } = await release.json();
   if (object?.type !== 'commit' || typeof object.sha !== 'string' || !gitHash.test(object.sha)) {
@@ -37,6 +36,19 @@ export async function prepareUpdate(currentVersion) {
   }
   const version = await newerVersion(currentVersion, object.sha);
   if (!version) return null;
+
+  if (paths) {
+    const manifestResponse = await fetch(raw + object.sha + '/patch-manifest.json', {
+      redirect: 'error', signal: AbortSignal.timeout(8000),
+    });
+    if (manifestResponse.status !== 404) {
+      if (!manifestResponse.ok) throw Error('Daftar file pembaruan tidak dapat diunduh.');
+      const manifest = await manifestResponse.json();
+      const patch = await stagePatch(paths.base, paths.runtime, version, manifest,
+        (name) => fetchRelease(raw + object.sha + '/installer/app/' + name, 15000));
+      if (patch) return { version, patch };
+    }
+  }
 
   const info = await fetchRelease(api + '/contents/' + installerName + '?ref=' + object.sha,
     10000, 'application/vnd.github.object+json');

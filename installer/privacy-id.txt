@@ -1,5 +1,5 @@
 ﻿KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
-Central Studio 1.0.14
+Central Studio 1.0.15
 
 Tentang Central Studio
 Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Aplikasi ini menggunakan model Qwen melalui Ollama dan memanfaatkan Hermes Agent untuk mode Kerja.
@@ -11,7 +11,7 @@ Yang akan dipasang
 Installer menyalin Central Studio ke akun Windows kamu, membuat pintasan menu Start dan, jika dipilih, pintasan desktop. Jika diperlukan, installer memasang Node.js, Ollama, dan Hermes Agent, serta mengunduh satu model Qwen3.5 sesuai pilihan kamu (2B, 4B, atau 9B). Perkiraan ukuran setiap pilihan ditampilkan sebelum pemasangan. Aplikasi menggunakan Microsoft Edge untuk menampilkan antarmuka.
 
 Koneksi internet
-Saat aplikasi dibuka dan selama jendela aktif, Central Studio memeriksa versi publik di GitHub. Saat kamu menekan tombol pembaruan, aplikasi mengunduh installer dari GitHub, memeriksa file, dan membuka pemasang. Kamu memilih apakah ingin melanjutkan pemasangan.
+Saat aplikasi dibuka dan selama jendela aktif, Central Studio memeriksa versi publik di GitHub. Saat kamu menekan tombol pembaruan, aplikasi mengunduh dan memeriksa file yang berubah dari GitHub. Setelah siap, kamu memilih kapan akan memulai ulang Central Studio. Pembaruan yang membutuhkan perubahan komponen pemasangan memakai installer dan meminta persetujuan.
 Saat mengunduh komponen, installer terhubung melalui WinGet, installer Hermes Agent, dan layanan model Ollama. Layanan unduhan dapat menerima alamat IP dan informasi teknis permintaan sesuai kebijakan masing-masing.
 
 Data saat menggunakan aplikasi

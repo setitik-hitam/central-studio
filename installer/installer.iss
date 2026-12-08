@@ -2,7 +2,7 @@
 [Setup]
 AppId=CentralStudio.Desktop
 AppName={#AppName}
-AppVersion=1.0.14
+AppVersion=1.0.15
 AppPublisher=Central Computer
 LicenseFile=privacy-id.txt
 DefaultDirName={localappdata}\Central Studio\App
@@ -34,6 +34,7 @@ FinishedLabelNoIcons=Central Studio sudah terpasang. Kamu dapat membukanya dari 
 
 [Files]
 Source: "..\version.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\patch-manifest.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{tmp}\selected-model.txt"; DestDir: "{app}"; Flags: external ignoreversion
 Source: "privacy-id.txt"; DestDir: "{app}"; DestName: "Kebijakan Privasi.txt"
 Source: "setup.ps1"; DestDir: "{tmp}"; Flags: dontcopy
@@ -56,6 +57,11 @@ Filename: "{sys}\wscript.exe"; Parameters: """{app}\Buka Central Studio.vbs"""; 
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop-server.ps1"" -AppPath ""{app}"""; Flags: runhidden; RunOnceId: StopCentralStudio
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\updates"
+Type: files; Name: "{app}\active-update.txt"
+Type: files; Name: "{app}\active-update.next"
 
 [Code]
 var
