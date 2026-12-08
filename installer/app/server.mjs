@@ -4,10 +4,11 @@ import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { readFile, access } from 'node:fs/promises';
+import { readFile, access, rmdir, unlink } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { companyAnswer } from './company-profile.mjs';
+import { hermesControl } from './hermes-control.mjs';
 import { newerVersion, openInstaller, prepareUpdate } from './updater.mjs';
 import { activateRuntime } from './patch-update.mjs';
 
@@ -27,6 +28,7 @@ const assets = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
 ]);
 let activeJob = null;
+let cancelActive = null;
 let updating = false;
 let restarting = false;
 let stagedUpdate = null;
@@ -65,7 +67,14 @@ function json(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-async function fastReply(job, prompt, history) {
+function finishJob(job) {
+  job.phase = 'done';
+  job.cancellable = false;
+  activeJob = null;
+  cancelActive = null;
+}
+
+async function fastReply(job, prompt, history, signal) {
   try {
     job.phase = 'processing';
     const messages = [
@@ -76,7 +85,7 @@ async function fastReply(job, prompt, history) {
     const response = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: localModel, messages, think: false, stream: true }),
-      signal: AbortSignal.timeout(600000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(600000)]),
     });
     if (!response.ok || !response.body) throw new Error('Model lokal tidak dapat menjawab. Periksa Ollama.');
     const lines = createInterface({ input: Readable.fromWeb(response.body) });
@@ -94,10 +103,11 @@ async function fastReply(job, prompt, history) {
     if (!complete) throw new Error('Sambungan ke model lokal terputus sebelum jawaban selesai.');
     job.result = { text: job.text };
   } catch (error) {
-    job.result = { error: error.name === 'TimeoutError' ? 'Model lokal melewati batas waktu 10 menit.' : localModelError(error.message) };
+    job.result = signal.aborted
+      ? { cancelled: true, text: job.text }
+      : { error: error.name === 'TimeoutError' ? 'Model lokal melewati batas waktu 10 menit.' : localModelError(error.message) };
   } finally {
-    job.phase = 'done';
-    activeJob = null;
+    finishJob(job);
   }
 }
 
@@ -135,7 +145,10 @@ async function chat(request, response) {
   if (mode === 'fast') {
     const recent = history.slice(-10).filter((turn) => turn && ['user', 'assistant'].includes(turn.role) && typeof turn.content === 'string')
       .map(({ role, content }) => ({ role, content: content.slice(-1000) }));
-    void fastReply(job, prompt, recent);
+    const controller = new AbortController();
+    cancelActive = () => controller.abort();
+    job.cancellable = true;
+    void fastReply(job, prompt, recent, controller.signal);
     return json(response, 202, job);
   }
   const args = ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'];
@@ -144,7 +157,23 @@ async function chat(request, response) {
   }
   if (input.deep === true) args.push('--reasoning', 'low');
   if (sessionId) args.push('--resume', sessionId);
-  const child = spawn(executable, args, { cwd: workspace, windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } });
+  void hermesControl(executable).catch(() => null)
+    .then((control) => startHermesJob(job, prompt, args, control))
+    .catch(() => {
+      job.result = { error: 'Central gagal dijalankan. Periksa instalasi Hermes di laptop.' };
+      finishJob(job);
+    });
+  return json(response, 202, job);
+}
+
+function startHermesJob(job, prompt, args, control) {
+  const child = spawn(control?.python || executable, control ? [...control.prefix, ...args] : args, {
+    cwd: workspace, windowsHide: true,
+    env: { ...process.env, ...control?.env, PYTHONUTF8: '1' },
+  });
+  let unsupported = false;
+  let controlReady = false;
+  let accepted = false;
   child.stdin.on('error', () => {});
   child.stdin.end(prompt);
   child.stderr.resume();
@@ -152,13 +181,27 @@ async function chat(request, response) {
   lines.on('line', (line) => {
     let event;
     try { event = JSON.parse(line); } catch { return; }
-    if (event.type === 'result') {
+    if (event.type === 'cs_control') {
+      if (event.status === 'ready') {
+        controlReady = true;
+        cancelActive = control.stop;
+        job.cancellable = true;
+      } else if (event.status === 'unsupported') unsupported = true;
+      else if (event.status === 'accepted') accepted = true;
+      else if (event.status === 'cancelled') job.result = { cancelled: true, text: job.text };
+      else if (event.status === 'failed') {
+        job.stopping = false;
+        job.stopError = 'Hermes belum bisa menghentikan tugas ini. Coba lagi atau tunggu hingga selesai.';
+      }
+    } else if (event.type === 'result') {
       const failure = event.error || (event.exit_code || /^The model server rejected this request as too large/i.test(event.text || '') ? event.text : '');
       const localized = localModelError(failure);
       const error = event.exit_code
         ? (localized || 'Central tidak dapat menyelesaikan pesan ini.')
         : (localized !== failure && localized ? localized : '');
-      job.result = { text: event.text, sessionId: event.session_id, error };
+      job.result = (accepted || job.stopping) && event.exit_code === 130
+        ? { cancelled: true, text: event.text || job.text, sessionId: event.session_id }
+        : { text: event.text, sessionId: event.session_id, error };
     } else if (event.type === 'tool_use') {
       job.phase = 'tool';
       job.tool = event.name;
@@ -172,13 +215,39 @@ async function chat(request, response) {
     }
   });
   child.on('error', () => {
+    if (control) unsupported = true;
     job.result ??= { error: 'Central gagal dijalankan. Periksa instalasi Hermes di laptop.' };
   });
-  child.on('close', () => {
+  child.on('close', async () => {
+    if (control) {
+      await unlink(control.cancelFile).catch(() => {});
+      await rmdir(control.folder).catch(() => {});
+    }
+    if (control && (unsupported || !controlReady)) {
+      job.result = null;
+      return startHermesJob(job, prompt, args, null);
+    }
     job.result ??= { error: 'Central berhenti sebelum menjawab. Pastikan Ollama aktif, lalu coba lagi.' };
-    job.phase = 'done';
-    activeJob = null;
+    finishJob(job);
   });
+}
+
+async function stopJob(request, response, id) {
+  if (request.headers.origin !== origin || request.headers['x-hermes-studio'] !== '1') {
+    return json(response, 403, { error: 'Permintaan harus berasal dari Central Studio.' });
+  }
+  const job = jobs.get(id);
+  if (!job) return json(response, 404, { error: 'Tugas tidak ditemukan.' });
+  if (job.phase === 'done') return json(response, 200, job);
+  if (job !== activeJob || !cancelActive) return json(response, 409, { error: 'Tugas belum bisa dihentikan.' });
+  if (!job.stopping) {
+    delete job.stopError;
+    job.stopping = true;
+    try { await cancelActive(); } catch {
+      job.stopping = false;
+      return json(response, 500, { error: 'Permintaan henti gagal dikirim. Coba lagi.' });
+    }
+  }
   return json(response, 202, job);
 }
 
@@ -283,6 +352,8 @@ const server = createServer(async (request, response) => {
   response.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   try {
     if (request.method === 'POST' && request.url === '/api/chat') return await chat(request, response);
+    const cancelRoute = /^\/api\/chat\/([a-f0-9-]{36})\/stop$/.exec(request.url);
+    if (request.method === 'POST' && cancelRoute) return await stopJob(request, response, cancelRoute[1]);
     if (request.method === 'GET' && request.url.startsWith('/api/chat/')) {
       const id = request.url.slice('/api/chat/'.length);
       if (request.headers['x-hermes-studio'] !== '1') return json(response, 403, { error: 'Permintaan harus berasal dari Central Studio.' });

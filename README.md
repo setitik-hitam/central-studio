@@ -11,6 +11,10 @@ Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Co
 
 Installer membutuhkan Windows 64-bit dan Microsoft Edge. Pemasangan pertama memerlukan internet untuk dependensi dan model yang belum tersedia. Installer belum ditandatangani secara digital.
 
+## Menghentikan tugas
+
+Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dalam mode Kerja, tombol tersedia ketika versi Hermes yang terpasang mendukung pembatalan. Perubahan file atau tindakan yang sudah selesai tetap berlaku.
+
 ## Uninstall
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.

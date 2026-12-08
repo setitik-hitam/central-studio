@@ -249,6 +249,22 @@ const phases = {
   writing: 'Menyusun jawaban…',
 };
 
+async function stopCurrentJob() {
+  const id = current?.pending?.id;
+  const button = $('stop');
+  if (!id || button.disabled) return;
+  button.disabled = true;
+  $('activity').textContent = 'Menghentikan tugas…';
+  try {
+    const response = await fetch('/api/chat/' + id + '/stop', { method: 'POST', headers, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw Error((await response.json()).error);
+  } catch (error) {
+    if (current?.pending?.id !== id) return;
+    $('activity').textContent = error.message || 'Tugas belum bisa dihentikan. Coba lagi.';
+    button.disabled = false;
+  }
+}
+
 async function track(chat, request) {
   busy = true;
   current = chat;
@@ -308,14 +324,21 @@ async function track(chat, request) {
         throw new Error(job.error);
       }
       startedAt = job.startedAt;
+      $('stop').hidden = !job.cancellable;
+      $('stop').disabled = Boolean(job.stopping);
+      $('send').hidden = Boolean(job.cancellable);
+      if (job.stopError) $('activity').textContent = job.stopError;
       if (job.phase === 'done') {
         const result = job.result;
         if (result.sessionId) chat.sessionId = result.sessionId;
-        const answer = result.error || result.text || job.text || 'Central selesai tanpa jawaban teks.';
-        chat.messages.push({ role: 'assistant', text: answer, error: Boolean(result.error) });
+        const answer = result.cancelled
+          ? [result.text, 'Tugas dihentikan.'].filter(Boolean).join('\n\n')
+          : result.error || result.text || job.text || 'Central selesai tanpa jawaban teks.';
+        chat.messages.push({ role: 'assistant', text: answer, error: Boolean(result.error || result.cancelled) });
         break;
       }
-      const nextPhase = job.phase === 'tool' ? 'Menjalankan alat: ' + job.tool : (phases[job.phase] || phases.processing);
+      const nextPhase = job.stopping ? 'Menghentikan tugas…'
+        : job.phase === 'tool' ? 'Menjalankan alat: ' + job.tool : (phases[job.phase] || phases.processing);
       if (phase.textContent !== nextPhase) phase.textContent = nextPhase;
       hint.hidden = Boolean(job.text) || job.phase === 'tool';
       if (job.text !== lastText) {
@@ -331,6 +354,8 @@ async function track(chat, request) {
     clearInterval(clock);
     delete chat.pending;
     busy = false;
+    $('stop').hidden = true;
+    $('send').hidden = false;
     $('activity').textContent = shortcut;
     save();
     render();
@@ -365,6 +390,7 @@ function submit(event) {
 }
 
 $('composer').addEventListener('submit', submit);
+$('stop').addEventListener('click', stopCurrentJob);
 $('mode').addEventListener('change', updateMode);
 $('prompt').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
