@@ -349,8 +349,8 @@ function submit(event) {
   }
   const chat = current;
   const mode = chat.mode || 'work';
-  const history = mode === 'fast' ? chat.messages.filter((turn) => !turn.error).slice(-10)
-    .map(({ role, text }) => ({ role, content: text.slice(-1000) })) : [];
+  const history = chat.messages.filter((turn) => !turn.error).slice(-10)
+    .map(({ role, text }) => ({ role, content: text.slice(-1000) }));
   const deep = mode === 'work' && $('deep').checked;
   const jobId = crypto.randomUUID();
   chat.messages.push({ role: 'user', text: prompt });

@@ -124,7 +124,7 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt) || companyAnswer(prompt));
+  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt) || companyAnswer(prompt, history.slice(-10)));
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;
