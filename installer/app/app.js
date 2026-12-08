@@ -428,7 +428,7 @@ async function startUpdate() {
     else if (result.location === 'restart') {
       updateReady = true;
       button.textContent = 'Restart CS';
-      state.textContent = 'Versi ' + result.version + ' siap dipakai setelah restart.';
+      state.textContent = 'Versi ' + result.version + ' siap dipakai setelah restart. File yang diunduh: ' + (result.changed ?? 0) + '.';
     } else {
       state.textContent = result.location === 'folder'
         ? 'Installer ' + result.version + ' siap. Jika jendela pemasang belum muncul, buka file yang dipilih di File Explorer.'
