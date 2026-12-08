@@ -21,7 +21,7 @@ Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windo
 
 ## Pembaruan
 
-Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Aplikasi mengunduh dan membuka installer, lalu kamu bisa menyetujui pembaruan di jendela installer.
+Central Studio memeriksa versi terbaru di GitHub saat dibuka dan setiap jam selama aplikasi berjalan. Klik **Ada update terbaru**. Aplikasi mengunduh dan membuka installer untuk kamu tinjau. Jika Windows belum membuka pemasang, Central Studio menampilkan file yang sudah diunduh di File Explorer.
 
 ## Tentang Central Computer
 

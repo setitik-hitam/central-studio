@@ -29,6 +29,18 @@ const jobIdPattern = /^[a-f0-9-]{36}$/;
 
 const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
 
+function technologyAnswer(prompt) {
+  const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/\bdi (bangun|buat|kembangkan)\b/g, 'di$1');
+  const parts = question.split(/ (?:dan|serta) /);
+  const aboutTechnology = /^(?:(?:kamu|cs|central studio) )?(?:dibangun|dibuat|dikembangkan)(?: dengan)? (?:(?:cara|teknologi|model) )?apa$/;
+  const aboutModel = /^(?:(?:kamu|cs|central studio) )?(?:pakai|memakai|menggunakan) model apa$/;
+  if (parts.length > 2 || (parts.length === 2 && !isIdentityQuestion(parts[0])) ||
+      !(aboutTechnology.test(parts.at(-1)) || aboutModel.test(parts.at(-1)))) return null;
+  return identityText + '\n\nSaya menggunakan model ' + localModel.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B') +
+    ' melalui Ollama yang berjalan di komputer ini. Mode Kerja memakai Hermes Agent untuk menghubungkan model dengan alat yang tersedia sesuai konfigurasi pengguna.';
+}
+
 function isIdentityQuestion(prompt) {
   const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim();
   return /^(?:(?:hai|halo|hei) )?(?:(?:kamu|anda|kau|lo|lu|cs|central studio) (?:itu )?siapa|siapa(?: sebenarnya)? (?:kamu|anda|kau|lo|lu|cs|central studio)|(?:siapa|apa) nama(?:mu| kamu| anda)|(?:siapa yang (?:membuat|mengembangkan) (?:kamu|anda|cs|central studio))|who are you|what is your name|who (?:made|developed) you|perkenalkan diri(?:mu| kamu| anda)?)(?: (?:sih|ya|sebenarnya|dong|nih))?$/.test(question);
@@ -105,7 +117,7 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  const standardAnswer = isIdentityQuestion(prompt) ? identityText : companyAnswer(prompt);
+  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt) || companyAnswer(prompt));
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;
@@ -187,10 +199,10 @@ async function installUpdate(request, response) {
     const update = await prepareUpdate(appVersion);
     if (!update) return json(response, 409, { error: 'Central Studio sudah versi terbaru.' });
     if (activeJob) return json(response, 409, { error: 'Tunggu sampai Central selesai menangani pesan.' });
-    const { closed } = await openInstaller(update.bytes);
+    const { closed, location } = await openInstaller(update.bytes);
     opened = true;
     void closed.then(() => { updating = false; });
-    return json(response, 202, { version: update.version });
+    return json(response, 202, { version: update.version, location });
   } catch (error) {
     return json(response, 502, { error: 'Pembaruan gagal disiapkan. ' + error.message });
   } finally {

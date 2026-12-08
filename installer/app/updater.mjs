@@ -71,21 +71,39 @@ export async function openInstaller(bytes) {
     await writeFile(installer, bytes, { flag: 'wx' });
     await writeFile(installer + ':Zone.Identifier', '[ZoneTransfer]\r\nZoneId=3\r\n');
     const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    const command = "$setup = Start-Process -FilePath $env:CENTRAL_UPDATE_FILE -PassThru -ErrorAction Stop; [Console]::WriteLine('STARTED'); $setup.WaitForExit()";
+    const command = "$setup = Start-Process -FilePath $env:CENTRAL_UPDATE_FILE -WindowStyle Normal -PassThru -ErrorAction Stop; [Console]::WriteLine('STARTED'); $setup.WaitForExit()";
     const launcher = spawn(shell, ['-NoProfile', '-NonInteractive', '-Command', command], {
       windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'],
       env: { ...process.env, CENTRAL_UPDATE_FILE: installer },
     });
     const closed = new Promise((resolve) => launcher.once('close', resolve));
-    await new Promise((resolve, reject) => {
-      launcher.once('error', reject);
-      launcher.stdout.once('data', resolve);
-      launcher.once('close', () => reject(new Error('Installer tidak dapat dibuka.')));
+    let timer;
+    const opening = new Promise((resolve) => {
+      launcher.once('error', () => resolve(false));
+      launcher.stdout.once('data', (data) => resolve(data.toString().includes('STARTED')));
+      launcher.once('close', () => resolve(false));
+      timer = setTimeout(() => resolve(false), 12000);
     });
+    const shown = await opening;
+    clearTimeout(timer);
     launcher.stdout.unref();
     launcher.unref();
-    void closed.then(discard);
-    return { closed };
+    if (shown) {
+      void closed.then(discard);
+      return { closed, location: 'installer' };
+    }
+
+    // Keep the verified download available if Windows needs the user to open it.
+    const explorer = join(process.env.SystemRoot, 'explorer.exe');
+    const folderWindow = spawn(explorer, ['/select,"' + installer + '"'], {
+      detached: true, stdio: 'ignore', windowsVerbatimArguments: true,
+    });
+    await new Promise((resolve, reject) => {
+      folderWindow.once('spawn', resolve);
+      folderWindow.once('error', reject);
+    });
+    folderWindow.unref();
+    return { closed, location: 'folder' };
   } catch (error) {
     await discard();
     throw error;
