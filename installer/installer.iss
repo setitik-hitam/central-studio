@@ -2,7 +2,7 @@
 [Setup]
 AppId=CentralStudio.Desktop
 AppName={#AppName}
-AppVersion=1.0.17
+AppVersion=1.0.18
 AppPublisher=Central Computer
 LicenseFile=privacy-id.txt
 DefaultDirName={localappdata}\Central Studio\App

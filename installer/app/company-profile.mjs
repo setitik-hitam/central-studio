@@ -142,6 +142,6 @@ export function companyAnswer(prompt, history = []) {
   if (/^(?:(?:jual|menjual) apa(?: saja)?|produk(?:nya)?(?: apa saja)?)$/.test(search)) return list('Produk Central Computer', products);
   if (/^(?:layanan(?:nya)?(?: apa saja)?|(?:ada )?serv[ei]s(?: apa saja)?)$/.test(search)) return list('Layanan Central Computer', services);
   if (/^(?:keunggulan(?:nya)?(?: apa saja)?|garansi(?:nya)?)$/.test(search)) return list('Keunggulan Central Computer', strengths);
-  if (/^(?:|apa(?: itu)?|itu apa|siapa|itu siapa|tentang|profil|informasi(?: tentang)?|ceritakan tentang)$/.test(search)) return companyProfile;
+  if (/^(?:|(?:siapa|apa)(?: itu)?|itu (?:siapa|apa)|tentang|profil|informasi(?: tentang)?|ceritakan tentang|(?:itu )?(?:toko|usaha) apa)$/.test(search)) return companyProfile;
   return null;
 }

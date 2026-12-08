@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "version": "1.0.17",
+  "version": "1.0.18",
   "generation": "195487e06ce514a6eed3326d2f30f251a2f792c6f2cd672024c543f4f861d8f3",
   "files": {
     "app.js": "b8b716c58dfb784ca1a81fe6364aeb3d294f954324f91fa3c7d02747271d84a7",
-    "company-profile.mjs": "9b67aa3339401adb4abccb4b9b99c005c737e029c2ebe91aead3fba6abdf0953",
+    "company-profile.mjs": "b2758527f3253e576cdd42c37d72acb397f672cb150e17e198f5dda7c637ddd3",
     "index.html": "7fb5c7e41b13df4b85e549327e07170cb749e9b2b35db72b78bf0d66aa05978b",
     "patch-update.mjs": "eb206b9c7361a9a75285303082c766aba4e23864d19d0874a611245aaac7a552",
     "server.mjs": "21cd0f53386c5bb2a6d5d8043c02ccef4ed9bb65aacce9d81562cf7aec2f0614",
