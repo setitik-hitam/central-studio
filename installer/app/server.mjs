@@ -34,10 +34,31 @@ let restarting = false;
 let stagedUpdate = null;
 const jobs = new Map();
 const jobIdPattern = /^[a-f0-9-]{36}$/;
+let modelInventory = { names: [], expires: 0 };
+
+async function ollamaModels(signal) {
+  try {
+    const response = await fetch('http://127.0.0.1:11434/api/tags', { signal });
+    if (!response.ok) return null;
+    const { models } = await response.json();
+    if (!Array.isArray(models)) return null;
+    const names = models.map(({ name, model }) => name || model).filter(Boolean);
+    modelInventory = { names, expires: Date.now() + 10000 };
+    return names;
+  } catch {
+    return null;
+  }
+}
+
+function quickModel(names) {
+  if (!localModel.endsWith(':9b')) return localModel;
+  return ['qwen3.5-central:4b', 'qwen3.5-hermes:4b', 'qwen3.5:4b']
+    .find((name) => names.includes(name)) || localModel;
+}
 
 const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
 
-function technologyAnswer(prompt) {
+function technologyAnswer(prompt, model) {
   const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/\bdi (bangun|buat|kembangkan)\b/g, 'di$1');
   const parts = question.split(/ (?:dan|serta) /);
@@ -45,7 +66,7 @@ function technologyAnswer(prompt) {
   const aboutModel = /^(?:(?:kamu|cs|central studio) )?(?:pakai|memakai|menggunakan) model apa$/;
   if (parts.length > 2 || (parts.length === 2 && !isIdentityQuestion(parts[0])) ||
       !(aboutTechnology.test(parts.at(-1)) || aboutModel.test(parts.at(-1)))) return null;
-  return identityText + '\n\nSaya menggunakan model ' + localModel.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B') +
+  return identityText + '\n\nSaya menggunakan model ' + model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B') +
     ' melalui Ollama yang berjalan di komputer ini. Mode Kerja memakai Hermes Agent untuk menghubungkan model dengan alat yang tersedia sesuai konfigurasi pengguna.';
 }
 
@@ -82,9 +103,14 @@ async function fastReply(job, prompt, history, signal) {
       ...history,
       { role: 'user', content: prompt },
     ];
+    const names = modelInventory.expires > Date.now() ? modelInventory.names
+      : await ollamaModels(AbortSignal.any([signal, AbortSignal.timeout(1200)])) || [];
+    const model = quickModel(names);
+    const inputBytes = messages.reduce((size, message) => size + Buffer.byteLength(message.content, 'utf8'), 0);
+    const context = [8192, 16384, 32768, 65536].find((size) => inputBytes + 2048 <= size) || 65536;
     const response = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: localModel, messages, think: false, stream: true }),
+      body: JSON.stringify({ model, messages, think: false, stream: true, options: { num_ctx: context } }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(600000)]),
     });
     if (!response.ok || !response.body) throw new Error('Model lokal tidak dapat menjawab. Periksa Ollama.');
@@ -134,7 +160,8 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt) || companyAnswer(prompt, history.slice(-10)));
+  const model = mode === 'fast' ? quickModel(modelInventory.names) : localModel;
+  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt, model) || companyAnswer(prompt, history.slice(-10)));
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;
@@ -371,9 +398,11 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && request.url === '/api/status') {
       const ready = await access(executable).then(() => true, () => false);
-      const ollama = await fetch('http://127.0.0.1:11434/api/tags', { signal: AbortSignal.timeout(3000) })
-        .then((result) => result.ok, () => false);
-      return json(response, 200, { ready, ollama, version: appVersion, model: localModel, busy: Boolean(activeJob) });
+      const names = await ollamaModels(AbortSignal.timeout(3000));
+      return json(response, 200, {
+        ready, ollama: Boolean(names), version: appVersion, model: localModel,
+        fastModel: quickModel(names || []), busy: Boolean(activeJob),
+      });
     }
     const asset = request.method === 'GET' && assets.get(request.url);
     if (!asset) return json(response, 404, { error: 'Halaman tidak ditemukan.' });

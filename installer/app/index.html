@@ -46,9 +46,9 @@
           </div>
           <div class="suggestion-label">MULAI DARI SINI</div>
           <div class="suggestions">
-            <button class="suggestion" data-prompt="Bantu saya memahami struktur proyek ini dan jelaskan file pentingnya secara singkat."><span class="suggestion-icon" aria-hidden="true">⌘</span><strong>Pahami proyek</strong><small>Kenali struktur dan file penting</small></button>
-            <button class="suggestion" data-prompt="Bantu saya menelusuri bug. Tanyakan dulu gejala dan langkah yang memicunya."><span class="suggestion-icon" aria-hidden="true">◎</span><strong>Telusuri bug</strong><small>Cari akar masalah langkah demi langkah</small></button>
-            <button class="suggestion" data-prompt="Bantu saya merancang fitur baru. Tanyakan dulu kebutuhan dan hasil yang saya inginkan."><span class="suggestion-icon" aria-hidden="true">✦</span><strong>Rancang fitur</strong><small>Ubah ide jadi rencana kerja</small></button>
+            <button class="suggestion" data-mode="work" data-prompt="Bantu saya memahami struktur proyek ini dan jelaskan file pentingnya secara singkat."><span class="suggestion-icon" aria-hidden="true">⌘</span><strong>Pahami proyek</strong><small>Kenali struktur dan file penting</small></button>
+            <button class="suggestion" data-mode="work" data-prompt="Bantu saya menelusuri bug. Tanyakan dulu gejala dan langkah yang memicunya."><span class="suggestion-icon" aria-hidden="true">◎</span><strong>Telusuri bug</strong><small>Cari akar masalah langkah demi langkah</small></button>
+            <button class="suggestion" data-mode="work" data-prompt="Bantu saya merancang fitur baru. Tanyakan dulu kebutuhan dan hasil yang saya inginkan."><span class="suggestion-icon" aria-hidden="true">✦</span><strong>Rancang fitur</strong><small>Ubah ide jadi rencana kerja</small></button>
           </div>
         </div>
         <div class="messages" id="messages" aria-live="polite" hidden></div>
@@ -60,11 +60,11 @@
           <div class="mode-controls">
             <label for="mode">Mode</label>
             <select id="mode" aria-describedby="mode-detail">
+              <option value="fast" selected>Cepat</option>
               <option value="work">Kerja</option>
-              <option value="fast">Cepat</option>
             </select>
             <label id="deep-label"><input id="deep" type="checkbox"> Analisis mendalam</label>
-            <span id="mode-detail">File, terminal, dan memori Hermes.</span>
+            <span id="mode-detail">Tanya jawab lokal tanpa alat.</span>
           </div>
           <div class="compose-controls"><span id="activity" role="status">Enter untuk kirim · Shift+Enter untuk baris baru</span><button type="button" id="stop" hidden>Hentikan</button><button type="submit" id="send">Kirim <span aria-hidden="true">✦</span></button></div>
         </form>

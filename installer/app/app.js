@@ -9,6 +9,7 @@ let serverBusy = false;
 let optionsChat = null;
 const historyRows = new Map();
 const shortcut = 'Enter untuk kirim · Shift+Enter untuk baris baru';
+let models = { fast: '', work: '' };
 
 function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(chats)); } catch {
@@ -206,6 +207,8 @@ function render() {
 
 function updateMode() {
   const fast = $('mode').value === 'fast';
+  const model = models[fast ? 'fast' : 'work'];
+  if (model) $('model-name').textContent = model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B');
   $('mode').disabled = busy || Boolean(current?.messages.length);
   $('deep-label').hidden = fast;
   $('deep').disabled = busy;
@@ -229,7 +232,10 @@ async function updateStatus() {
       $('app-version').textContent = 'CS v' + health.version;
       $('app-version').hidden = false;
     }
-    if (health.model) $('model-name').textContent = health.model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B');
+    if (health.model) {
+      models = { fast: health.fastModel || health.model, work: health.model };
+      updateMode();
+    }
     ready = health.ready && health.ollama;
     serverBusy = Boolean(health.busy);
   } catch { ready = false; }
@@ -398,7 +404,13 @@ $('prompt').addEventListener('keydown', (event) => {
     if (!busy && !serverBusy && ready) $('composer').requestSubmit();
   }
 });
-$('new-chat').addEventListener('click', () => { current = null; setMenu(false); render(); $('prompt').focus(); });
+$('new-chat').addEventListener('click', () => {
+  current = null;
+  $('mode').value = 'fast';
+  setMenu(false);
+  render();
+  $('prompt').focus();
+});
 $('menu').addEventListener('click', () => setMenu(!$('sidebar').classList.contains('open')));
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') closeOptions();
@@ -410,7 +422,14 @@ document.addEventListener('click', (event) => {
   }
 });
 document.querySelectorAll('[data-prompt]').forEach((button) => {
-  button.addEventListener('click', () => { $('prompt').value = button.dataset.prompt; $('prompt').focus(); });
+  button.addEventListener('click', () => {
+    if (button.dataset.mode) {
+      $('mode').value = button.dataset.mode;
+      updateMode();
+    }
+    $('prompt').value = button.dataset.prompt;
+    $('prompt').focus();
+  });
 });
 render();
 updateStatus();

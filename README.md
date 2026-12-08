@@ -1,6 +1,6 @@
 # Central Studio
 
-Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Mode **Cepat** membantu menjawab pertanyaan dan mengolah teks. Mode **Kerja** menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal. Periksa jawaban dan perubahan yang dibuat AI sebelum mengandalkannya.
+Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Mode **Cepat** adalah pilihan awal untuk chat baru. Mode ini membantu menjawab pertanyaan dan mengolah teks. Jika model pilihan adalah 9B dan 4B sudah tersedia di Ollama, mode Cepat memakai 4B untuk mengurangi waktu tunggu. Mode **Kerja** menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal. Periksa jawaban dan perubahan yang dibuat AI sebelum mengandalkannya.
 
 ## Pasang di Windows
 
