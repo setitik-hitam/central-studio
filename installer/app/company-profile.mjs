@@ -112,14 +112,14 @@ function capabilityAnswer(q, { cloudConfigured = false, version = '' }) {
   const explicit = /\b(?:central studio|cs)\b/.test(q) && !/\bcentral (?:computer|komputer)\b/.test(q);
   const clean = q.replace(/\b(?:central studio|cs)\b/g, '').replace(/\s+/g, ' ').trim();
   if (/^(?:apa (?:arti|kepanjangan) (?:nama )?(?:cs|central studio)|(?:cs|central studio) (?:singkatan apa|itu singkatan apa|kepanjangannya apa)|(?:kenapa|mengapa) (?:nama(?:nya|mu)? )?(?:central studio|cs)|(?:cs|central studio) (?:kenapa|mengapa) (?:namanya )?(?:central studio|cs))$/.test(q)) return naming;
-  if (/^(?:apa saja (?:fitur(?:nya|mu)?|kemampuan(?:nya|mu)?|yang bisa kamu lakukan)|apa yang bisa kamu lakukan|fitur(?:nya|mu| aplikasi)?(?: lengkap| apa saja| apa)?|kamu bisa apa|jelaskan (?:semua )?fitur(?:nya|mu)?|bisa apa saja)$/.test(clean)) {
+  if (/^(?:apa saja (?:fitur(?:nya|mu)?|kemampuan(?:nya|mu)?|yang bisa kamu lakukan)|apa yang bisa kamu lakukan|apa kelebihan|apa keunggulan|fitur(?:nya|mu| aplikasi)?(?: lengkap| apa saja| apa)?|kamu bisa apa|jelaskan (?:semua )?fitur(?:nya|mu)?|bisa apa saja)$/.test(clean)) {
     return 'Fitur Central Studio\n\n' + capabilities.map(([label,,fact]) => '• ' + label + ': ' + fact).join('\n') + '\n• ' + hybridFact(cloudConfigured);
   }
   if ((explicit || /\bversimu\b/.test(q)) && /^(?:versi(?: aplikasi|mu|nya)?(?: berapa| apa)?|berapa versi(?:mu|nya)?)$/.test(clean)) return version ? 'Central Studio versi ' + version + '.' : null;
   const productTopic = /\b(?:hybrid|mode cepat|mode kerja|analisis mendalam|riwayat|simpan percakapan|update)\b/.test(clean);
   if (!(explicit || productTopic) || !/^(?:apakah|apa|bisa|bagaimana|gimana|cara|kenapa|di mana|dimana|bedanya|perbedaan|jelaskan)\b/.test(clean) ||
       clean.split(' ').length > 12 || /\b(?:buatkan|kerjakan|jalankan|hapus|tulis|beli)\b/.test(clean)) return null;
-  if (/\b(?:hybrid|offline|online|cloud)\b/.test(clean)) return hybridFact(cloudConfigured);
+  if (/\b(?:hybrid|offline|online|cloud|internet)\b/.test(clean)) return hybridFact(cloudConfigured);
   if (/\bmode cepat\b/.test(clean) && /\bmode kerja\b/.test(clean)) return modesText;
   return capabilities.find(([, pattern]) => pattern.test(clean))?.[2] ?? null;
 }
@@ -132,12 +132,20 @@ export function officialIdentityAnswer(prompt, history = [], runtime = {}) {
   const lastContext = [...history].reverse()
     .filter((turn) => turn?.role === 'user' && typeof turn.content === 'string')
     .slice(0, 4).map((turn) => normalize(turn.content)).find((turn) => studio.test(turn) || subject.test(turn)) || '';
+  if (/^(?:wah |wow )?anak aceh (?:ada yang )?hebat(?: seperti ini)?$/.test(q)) {
+    return 'Saleum! Central Studio dibuat oleh tim teknisi dan developer Central Computer di Aceh untuk membantu orang menemukan solusi.';
+  }
+  if (studio.test(q) && /\b(?:lisensi|hak cipta|open[ -]?source|sumber terbuka)\b/.test(q) &&
+      /^(?:apa|apakah|bagaimana|gimana|sudah|cs|central studio)\b/.test(q) && q.split(' ').length <= 10) return licenseText;
+  if (studio.test(q) && /^(?:apa |apakah )?(?:cs |central studio )?(?:bisa|dapat) (?:membuat|bikin|menghasilkan|mengedit) gambar(?: (?:di )?(?:cs|central studio))?$/.test(q)) {
+    return 'Central Studio belum punya fitur bawaan untuk membuat atau mengedit gambar. Dukungan melihat gambar bergantung pada model dan cara masukan gambar tersedia, bukan jaminan semua instalasi.';
+  }
   const isBoth = subject.test(q) && studio.test(q);
   const aboutBoth = isBoth && (/^(?:apa|siapa|jelaskan|bedanya|apa bedanya|perbedaan|hubungan|apa hubungan|ceritakan)\b/.test(q));
   if (aboutBoth && !/\b(?:lisensi|garansi|harga|stok|file|dokumen|kode)\b/.test(q)) return companyIdentity + '\n\n' + studioIdentity;
 
   const companyQuery = new RegExp('^(?:' + intro + ' central (?:computer|komputer)(?: itu)?|central (?:computer|komputer)(?: itu)? (?:apa|siapa|toko apa|usaha apa|itu toko komputer)|(?:jelaskan|profil|tentang|ceritakan tentang) central (?:computer|komputer)|central (?:computer|komputer) itu toko komputer)$');
-  if (companyQuery.test(q) || (/^(?:ow+h* )?itu toko komputer$/.test(q) && subject.test(lastContext))) return companyIdentity;
+  if (/^siap central (?:computer|komputer)$/.test(q) || companyQuery.test(q) || (/^(?:ow+h* )?itu toko komputer$/.test(q) && subject.test(lastContext))) return companyIdentity;
 
   if (/^(?:siapa|apa)(?: itu)? (?:central studio|cs)(?: itu)?$/.test(q) ||
       /^(?:central studio|cs)(?: itu)? (?:apa|siapa)$/.test(q) ||
@@ -152,7 +160,7 @@ export function officialIdentityAnswer(prompt, history = [], runtime = {}) {
   const hasStudioContext = studio.test(q) || studio.test(lastContext) || /\b(?:kamu|anda|lisensimu)\b/.test(q);
   if (hasStudioContext && /^(?:apa |apakah )?(?:cs |central studio )?(?:sudah |udah )?(?:di ?lisensikan|berlisensi|punya lisensi(?: apa)?|ada lisensi|lisensinya apa|lisensi apa|open[ -]?source|sumber terbuka|lisensimu apa)(?: (?:cs|central studio|kamu|anda))?$/.test(q)) return licenseText;
   if (hasStudioContext && /^(?:(?:apa |apakah |kenapa |mengapa )?(?:cs |central studio |ini )?(?:gratis|berbayar|tidak perlu bayar|perlu bayar|bisa gratis)|(?:maksudku )?ini (?:tidak|gak|nggak) perlu bayar|b(?:a|nya)nyak aplikasi lain harus berbayar tapi cs kenapa bisa gratis)$/.test(q)) return freeText;
-  if (hasStudioContext && /^(?:apa(?:kah)? )?(?:cs |central studio )?(?:akan |masih )?ada (?:batasan?|limit)(?: seperti token| atau limit| token)?$/.test(q)) {
+  if (hasStudioContext && /^(?:apa(?:kah)? )?(?:cs |central studio )?(?:akan |masih )?ada (?:batas(?:an)?|limit)(?: seperti token| atau limit| token)?$/.test(q)) {
     return 'Chat lokal tidak ditagih per token. Tetap ada batas panjang konteks dan kebutuhan RAM sesuai model serta perangkat; gratis tidak berarti tanpa batas.';
   }
   return capabilityAnswer(q, runtime);
@@ -160,7 +168,9 @@ export function officialIdentityAnswer(prompt, history = [], runtime = {}) {
 
 
 export function companyAnswer(prompt, history = []) {
-  const question = normalize(prompt);
+  const question = normalize(prompt)
+    .replace(/\bdimanakah\b/g, 'di mana')
+    .replace(/\bcentrl (computer|komputer)\b/g, 'central $1');
   if (/^(?:(?:minta |butuh )?bantuan (?:cs|central studio)|(?:kontak|nomor|whatsapp|wa) bantuan(?: (?:cs|central studio))?|(?:cs|central studio) (?:bermasalah|error) (?:hubungi siapa|lapor ke mana)|cara (?:menghubungi bantuan|lapor masalah) (?:cs|central studio))$/.test(question)) {
     return 'Untuk bantuan pemasangan, pembaruan, atau penggunaan Central Studio, hubungi WhatsApp Central Computer Lhokseumawe di ' + branches[0].phone + '. Buka tautan Bantuan via WhatsApp di bilah samping aplikasi.';
   }
@@ -195,7 +205,7 @@ export function companyAnswer(prompt, history = []) {
   }
   if (/^(?:(?:alamat|lokasi|cabang|kontak|telepon|nomor(?: telepon| hp| wa| whatsapp)?|wa|whatsapp|di mana|dimana)(?: cabang)?(?: di mana| dimana)?|cabangnya di mana|cabangnya dimana|punya cabang di mana|punya cabang dimana|ada di mana|ada dimana)$/.test(search) ||
       asksBranch || (branch && /^(?:|apa itu|tentang|profil|informasi)$/.test(search))) {
-    return branch ? describeBranch(branch) : 'Cabang Central Computer\n\n' + addresses;
+    return branch ? describeBranch(branch) : 'Cabang Central Computer di Aceh\n\n' + addresses;
   }
   if (/\b(?:jam buka|jam tutup|jam operasional|buka jam|tutup jam|buka hari|buka sampai|hari ini buka|besok buka|masih buka|buka tidak|buka nggak|buka gak)\b/.test(search)) {
     return 'Jam operasional bisa berbeda menurut cabang dan hari. CS belum memiliki jadwal resmi setiap cabang. ' + contact;

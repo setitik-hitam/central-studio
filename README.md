@@ -19,6 +19,10 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
 
+## Apa yang baru di 1.0.28
+
+- Halaman depan menyapa dalam bahasa Aceh: Saleum aneuk Nanggroe (Salam anak negeri).
+
 ## Apa yang baru di 1.0.27
 
 - Jawaban bawaan tentang Central Studio dan Central Computer di Aceh dapat digunakan tanpa koneksi internet atau model aktif.
