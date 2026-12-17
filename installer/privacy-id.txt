@@ -1,5 +1,5 @@
-﻿KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
-Central Studio 1.0.21
+KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
+Central Studio 1.0.26
 
 Tentang Central Studio
 Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Aplikasi ini menggunakan model Qwen melalui Ollama dan memanfaatkan Hermes Agent untuk mode Kerja.
@@ -15,7 +15,11 @@ Saat aplikasi dibuka dan selama jendela aktif, Central Studio memeriksa versi pu
 Saat mengunduh komponen, installer terhubung melalui WinGet, installer Hermes Agent, dan layanan model Ollama. Layanan unduhan dapat menerima alamat IP dan informasi teknis permintaan sesuai kebijakan masing-masing.
 
 Data saat menggunakan aplikasi
-Mode Cepat mengirim pesan ke Ollama yang berjalan di komputer ini. Riwayat chat disimpan di profil Edge khusus Central Studio. Dalam mode Kerja, Hermes Agent dapat membaca dan mengubah file, menjalankan perintah dengan izin akun Windows kamu, serta menyimpan sesi dan memori, bergantung pada konfigurasi Hermes. Folder kerja awal adalah Dokumen. Model pilihan dijalankan melalui Ollama lokal. Alat atau pengaturan tambahan yang kamu aktifkan di Hermes dapat terhubung ke layanan eksternal.
+Secara default, mode Cepat mengirim pesan ke Ollama yang berjalan di komputer ini. Riwayat chat disimpan di profil Edge khusus Central Studio. Dalam mode Kerja, Hermes Agent dapat membaca dan mengubah file, menjalankan perintah dengan izin akun Windows kamu, serta menyimpan sesi dan memori, bergantung pada konfigurasi Hermes. Folder kerja awal adalah Dokumen. Model pilihan dijalankan melalui Ollama lokal. Alat atau pengaturan tambahan yang kamu aktifkan di Hermes dapat terhubung ke layanan eksternal.
+
+Mode Hybrid bersifat opsional dan tidak aktif jika alamat gateway belum diatur. Jika kamu mengaktifkannya, mode Cepat dapat mengirim pesan yang kamu tulis dan konteks percakapan yang disertakan ke gateway yang dikonfigurasi untuk menghasilkan jawaban. Gateway dan penyedia model dapat menerima alamat IP dan informasi teknis. Jangan masukkan data pribadi atau rahasia jika kamu tidak ingin mengirimkannya ke layanan eksternal. Gunakan mode lokal jika data harus tetap di laptop.
+
+Jika unduhan terputus, Central Studio dapat melanjutkan satu model yang dipilih saat aplikasi dibuka dan koneksi tersedia. Unduhan ini tidak mengirim pesan chat.
 
 Penghapusan aplikasi
 Kamu bisa menghapus Central Studio melalui Settings > Apps > Installed apps. Uninstall menghapus aplikasi dan pintasan yang dipasang. Profil browser, riwayat chat, data Hermes, model, dan dependensi seperti Node.js dan Ollama tetap tersimpan.

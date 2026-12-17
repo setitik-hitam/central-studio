@@ -17,6 +17,13 @@ const installRoot = process.env.CENTRAL_STUDIO_INSTALL_ROOT || root;
 const selectedModel = await readFile(join(installRoot, 'selected-model.txt'), 'utf8')
   .then((value) => value.trim(), () => '');
 const localModel = selectedModel || 'qwen3.5-hermes:4b';
+const cloudGateway = await readFile(join(installRoot, 'cloud-gateway.txt'), 'utf8')
+  .then((text) => {
+    const url = new URL(text.trim());
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port &&
+      !url.search && !url.hash && url.pathname === '/api/chat' &&
+      url.hostname.endsWith('.workers.dev') ? url.href : '';
+  }).catch(() => '');
 const appVersion = JSON.parse(await readFile(join(root, 'version.json'), 'utf8')).version;
 const workspace = process.env.HERMES_STUDIO_WORKSPACE || join(process.env.USERPROFILE, 'Documents');
 const executable = join(process.env.LOCALAPPDATA, 'hermes', 'bin', 'hermes.exe');
@@ -33,8 +40,85 @@ let updating = false;
 let restarting = false;
 let stagedUpdate = null;
 const jobs = new Map();
+let modelDownload = null;
+let resumeInProgress = false;
+let resumeFailures = 0;
+const pendingModelPath = join(installRoot, 'pending-model.txt');
+
+function modelStatus(model, phase, percent = null) {
+  modelDownload = { model, phase, percent };
+}
+
+async function resumeInstallerDownload() {
+  if (resumeInProgress || restarting) return;
+  resumeInProgress = true;
+  let nextDelay = 15000;
+  let base = '';
+  try {
+    base = await readFile(pendingModelPath, 'utf8').then((s) => s.trim(), () => '');
+    const match = /^qwen3\.5:(2b|4b|9b)$/.exec(base);
+    const alias = match ? 'qwen3.5-central:' + match[1] : '';
+    if (!alias || selectedModel !== alias) {
+      modelDownload = null;
+      nextDelay = 60000;
+      return;
+    }
+    modelStatus(base, 'checking');
+    const names = await ollamaModels(AbortSignal.timeout(3000));
+    if (!names) throw new Error('Ollama unavailable');
+    if (!names.includes(alias)) {
+      if (!names.includes(base)) {
+        modelStatus(base, 'downloading');
+        const res = await fetch('http://127.0.0.1:11434/api/pull', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: base, stream: true }),
+          signal: AbortSignal.timeout(30 * 60 * 1000),
+        });
+        if (!res.ok || !res.body) throw new Error('Pull unavailable');
+        let complete = false;
+        const lines = createInterface({ input: Readable.fromWeb(res.body) });
+        for await (const line of lines) {
+          if (!line.trim()) continue;
+          const event = JSON.parse(line);
+          if (event.error) throw new Error(event.error);
+          if (event.status === 'success') complete = true;
+          const percent = event.total > 0
+            ? Math.floor(100 * Math.max(0, Math.min(event.total, event.completed || 0)) / event.total)
+            : null;
+          modelStatus(base, percent === null ? 'preparing' : 'downloading', percent);
+        }
+        if (!complete) throw new Error('Pull stream interrupted');
+      }
+      modelStatus(base, 'preparing');
+      const create = await fetch('http://127.0.0.1:11434/api/create', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: alias, from: base, parameters: { num_ctx: 65536 }, stream: false }),
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!create.ok || (await create.json()).status !== 'success') throw new Error('Model setup unavailable');
+    }
+    const currentMarker = await readFile(pendingModelPath, 'utf8').then((s) => s.trim(), () => '');
+    if (currentMarker === base) await unlink(pendingModelPath).catch((e) => {
+      if (e.code !== 'ENOENT') throw e;
+    });
+    resumeFailures = 0;
+    modelInventory.expires = 0;
+    modelStatus(base, 'complete');
+    nextDelay = 60000;
+  } catch (error) {
+    nextDelay = Math.min(300000, 15000 * (2 ** Math.min(resumeFailures++, 5)));
+    const errorText = String(error?.message || '');
+    if (/no space|disk full|not enough space|permission denied|unauthorized|not found|digest mismatch/i.test(errorText))
+      nextDelay = 300000;
+    modelDownload = { model: base, phase: 'waiting', percent: null, retrySeconds: nextDelay / 1000 };
+  } finally {
+    resumeInProgress = false;
+    if (!restarting) setTimeout(resumeInstallerDownload, nextDelay).unref();
+  }
+}
+
 const jobIdPattern = /^[a-f0-9-]{36}$/;
-let modelInventory = { names: [], expires: 0 };
+let modelInventory = { names: [], thinking: new Set(), expires: 0 };
 
 async function ollamaModels(signal) {
   try {
@@ -42,8 +126,22 @@ async function ollamaModels(signal) {
     if (!response.ok) return null;
     const { models } = await response.json();
     if (!Array.isArray(models)) return null;
-    const names = models.map(({ name, model }) => name || model).filter(Boolean);
-    modelInventory = { names, expires: Date.now() + 10000 };
+    const names = [];
+    const thinking = new Set();
+    for (const entry of models) {
+      const name = entry?.name || entry?.model;
+      if (typeof name !== 'string' || !name || name.length > 240 ||
+          /(?:[:/-]cloud)(?:$|[:/])/i.test(name) || entry.remote_host || entry.remote_model) continue;
+      // Prefer Ollama's explicit capabilities. Older local versions omit them.
+      const capabilities = entry.capabilities;
+      if (Array.isArray(capabilities) ? !capabilities.includes('completion')
+        : !/^qwen3\.5(?:-central|-hermes)?:(?:2|4|9)b$/i.test(name)) continue;
+      if (!names.includes(name)) names.push(name);
+      if (capabilities?.includes('thinking') || /^qwen3\.5(?:-central|-hermes)?:(?:2|4|9)b$/i.test(name))
+        thinking.add(name);
+    }
+    names.sort((a,b) => a.localeCompare(b));
+    modelInventory = { names, thinking, expires: Date.now() + 10000 };
     return names;
   } catch {
     return null;
@@ -51,9 +149,14 @@ async function ollamaModels(signal) {
 }
 
 function quickModel(names) {
-  if (!localModel.endsWith(':9b')) return localModel;
-  return ['qwen3.5-central:4b', 'qwen3.5-hermes:4b', 'qwen3.5:4b']
-    .find((name) => names.includes(name)) || localModel;
+  const fast = ['qwen3.5-central:4b', 'qwen3.5-hermes:4b', 'qwen3.5:4b']
+    .find((name) => names.includes(name));
+  if (localModel.endsWith(':9b') && fast) return fast;
+  return names.includes(localModel) ? localModel : (fast || names[0] || localModel);
+}
+
+function selectableFastModels(names) {
+  return names;
 }
 
 const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
@@ -95,7 +198,47 @@ function finishJob(job) {
   cancelActive = null;
 }
 
-async function fastReply(job, prompt, history, signal) {
+async function cloudReply(job, messages, signal) {
+  job.phase = 'cloud';
+  const first = new AbortController();
+  const timer = setTimeout(() => first.abort(), 6500);
+  try {
+    const response = await fetch(cloudGateway, {
+      method: 'POST', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages }),
+      signal: AbortSignal.any([signal, first.signal, AbortSignal.timeout(90000)]),
+    });
+    if (!response.ok || !response.body) return false;
+    let complete = false;
+    const lines = createInterface({ input: Readable.fromWeb(response.body) });
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      const item = JSON.parse(line);
+      if (item.error) break;
+      if (item.message?.content) {
+        clearTimeout(timer);
+        job.phase = 'writingCloud';
+        job.text += item.message.content;
+      }
+      complete ||= item.done === true;
+    }
+    if (job.text && complete) {
+      job.result = { text: job.text, route: 'cloud' };
+      return true;
+    }
+  } catch {
+    if (signal.aborted) throw signal.reason;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (signal.aborted) throw signal.reason;
+  if (!job.text) return false;
+  job.result = { text: job.text, route: 'cloud', partial: true };
+  return true;
+}
+
+async function fastReply(job, prompt, history, signal, requestedModel, hybrid) {
   try {
     job.phase = 'processing';
     const messages = [
@@ -103,14 +246,26 @@ async function fastReply(job, prompt, history, signal) {
       ...history,
       { role: 'user', content: prompt },
     ];
+    if (hybrid && cloudGateway) {
+      if (await cloudReply(job, messages, signal)) return;
+      job.phase = 'fallback';
+    }
     const names = modelInventory.expires > Date.now() ? modelInventory.names
       : await ollamaModels(AbortSignal.any([signal, AbortSignal.timeout(1200)])) || [];
-    const model = quickModel(names);
+    if (requestedModel && !selectableFastModels(names).includes(requestedModel)) {
+      throw new Error('Model pilihan tidak tersedia. Pilih model lain atau gunakan Otomatis.');
+    }
+    const model = requestedModel || quickModel(names);
     const inputBytes = messages.reduce((size, message) => size + Buffer.byteLength(message.content, 'utf8'), 0);
     const context = [8192, 16384, 32768, 65536].find((size) => inputBytes + 2048 <= size) || 65536;
     const response = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, think: false, stream: true, options: { num_ctx: context } }),
+      body: JSON.stringify({
+        model, messages, stream: true,
+        ...(modelInventory.thinking.has(model) ? { think: false } : {}),
+        ...(model.endsWith(':4b') ? { keep_alive: '15m' } : {}),
+        options: { num_ctx: context },
+      }),
       signal: AbortSignal.any([signal, AbortSignal.timeout(600000)]),
     });
     if (!response.ok || !response.body) throw new Error('Model lokal tidak dapat menjawab. Periksa Ollama.');
@@ -127,7 +282,7 @@ async function fastReply(job, prompt, history, signal) {
       complete ||= item.done === true;
     }
     if (!complete) throw new Error('Sambungan ke model lokal terputus sebelum jawaban selesai.');
-    job.result = { text: job.text };
+    job.result = { text: job.text, route: 'local', fallback: hybrid && Boolean(cloudGateway) };
   } catch (error) {
     job.result = signal.aborted
       ? { cancelled: true, text: job.text }
@@ -150,9 +305,9 @@ async function chat(request, response) {
   }
   let input;
   try { input = JSON.parse(body); } catch { return json(response, 400, { error: 'Pesan tidak valid.' }); }
-  const { prompt, sessionId, jobId, mode = 'work', history = [] } = input || {};
+  const { prompt, sessionId, jobId, mode = 'work', history = [], fastModel = '', hybrid = false } = input || {};
   if (typeof prompt !== 'string' || !prompt.trim() || typeof jobId !== 'string' || !jobIdPattern.test(jobId) ||
-      !['fast', 'work'].includes(mode) || (sessionId && !/^local-[a-f0-9]{64}$/.test(sessionId)) || !Array.isArray(history)) {
+      !['fast', 'work'].includes(mode) || typeof hybrid !== 'boolean' || typeof fastModel !== 'string' || fastModel.length > 240 || (sessionId && !/^local-[a-f0-9]{64}$/.test(sessionId)) || !Array.isArray(history)) {
     return json(response, 400, { error: 'Pesan atau sesi tidak valid.' });
   }
   if (jobs.has(jobId)) return json(response, 202, jobs.get(jobId));
@@ -160,8 +315,10 @@ async function chat(request, response) {
   while (jobs.size >= 30) jobs.delete(jobs.keys().next().value);
   const job = { phase: 'starting', startedAt: Date.now(), text: '', result: null };
   jobs.set(jobId, job);
-  const model = mode === 'fast' ? quickModel(modelInventory.names) : localModel;
-  const standardAnswer = isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt, model) || companyAnswer(prompt, history.slice(-10)));
+  const requestedModel = mode === 'fast' ? fastModel : '';
+  const model = mode === 'fast' ? (requestedModel || quickModel(modelInventory.names)) : localModel;
+  const modelKnown = !requestedModel || selectableFastModels(modelInventory.names).includes(requestedModel);
+  const standardAnswer = modelKnown ? (isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt, model) || companyAnswer(prompt, history.slice(-10)))) : null;
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;
@@ -175,7 +332,7 @@ async function chat(request, response) {
     const controller = new AbortController();
     cancelActive = () => controller.abort();
     job.cancellable = true;
-    void fastReply(job, prompt, recent, controller.signal);
+    void fastReply(job, prompt, recent, controller.signal, requestedModel, hybrid);
     return json(response, 202, job);
   }
   const args = ['chat', '--oneshot', '--format', 'stream-json', '--query-file', '-'];
@@ -401,7 +558,7 @@ const server = createServer(async (request, response) => {
       const names = await ollamaModels(AbortSignal.timeout(3000));
       return json(response, 200, {
         ready, ollama: Boolean(names), version: appVersion, model: localModel,
-        fastModel: quickModel(names || []), busy: Boolean(activeJob),
+        fastModel: quickModel(names || []), fastModels: selectableFastModels(names || []), cloudConfigured: Boolean(cloudGateway), modelDownload, busy: Boolean(activeJob),
       });
     }
     const asset = request.method === 'GET' && assets.get(request.url);
@@ -435,5 +592,6 @@ server.on('error', (error) => {
 });
 server.listen(8765, '127.0.0.1', () => {
   console.log('Hermes Studio · ' + origin);
+  void resumeInstallerDownload();
   if (process.argv.includes('--open')) openBrowser();
 });

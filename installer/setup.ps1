@@ -1,4 +1,4 @@
-﻿param([switch]$VerifyOnly, [ValidateSet('2b','4b','9b')][string]$ModelSize = '4b')
+param([switch]$VerifyOnly, [ValidateSet('2b','4b','9b')][string]$ModelSize = '4b')
 $ErrorActionPreference = 'Stop'
 
 $hermesHome = Join-Path $env:LOCALAPPDATA 'hermes'
@@ -24,8 +24,69 @@ if ($VerifyOnly) {
 }
 if (!(Test-Path -LiteralPath $edge)) { throw 'Microsoft Edge diperlukan untuk membuka jendela Central Studio.' }
 
-function Show-SetupStatus([string]$Message) {
-    [Console]::WriteLine("CENTRAL_PROGRESS: $Message")
+function Show-SetupStatus([string]$Message, [int]$Percent = -1) {
+    [Console]::WriteLine("CENTRAL_PROGRESS: $Percent|$Message")
+}
+
+function Get-ModelPullProgress($Event, [string]$Model) {
+    if ($Event.total -gt 0 -and $Event.status -like 'pulling *') {
+        $total = [double]$Event.total
+        $completed = [Math]::Max(0, [Math]::Min($total, [double]$Event.completed))
+        $percent = [int][Math]::Floor(100 * $completed / $total)
+        $part = if ($Event.digest -match '^sha256:([a-f0-9]{8})') { " $($Matches[1])" } else { '' }
+        $detail = if ($total -ge 1MB) {
+            '{0:0.0}/{1:0.0} MiB' -f ($completed / 1MB), ($total / 1MB)
+        } else { "$([long]$completed)/$([long]$total) byte" }
+        return @{ Percent = $percent; Message = "Mengunduh ${Model}: $percent%. Bagian${part} ($detail)." }
+    }
+    $message = switch ($Event.status) {
+        'pulling manifest' { "Mengambil daftar bagian model $Model..."; break }
+        'verifying sha256 digest' { "Memverifikasi integritas model $Model..."; break }
+        'writing manifest' { "Menyimpan daftar model $Model..."; break }
+        'removing any unused layers' { "Merapikan bagian sementara model $Model..."; break }
+        default { "Menyiapkan $Model..." }
+    }
+    return @{ Percent = -1; Message = $message }
+}
+
+function Test-RetryablePullMessage([string]$Message) {
+    if (!$Message -or $Message -match '(?i)unauthori[sz]ed|forbidden|permission denied|not found|manifest does not exist|no space|disk full|insufficient|checksum mismatch|digest mismatch|hash mismatch|(?:verif(?:y|ication)(?:ing)?[^\r\n]{0,50}sha256[^\r\n]{0,50}(?:fail|mismatch))|certificate|x509|(?:status(?: code)?\s*[:=]?\s*|HTTP\s+)(401|403|404|429)\b') { return $false }
+    return $Message -match '(?i)i/o timeout|timed out|context deadline exceeded|connection (?:reset|refused|aborted|closed)|network is unreachable|no route to host|temporary failure in name resolution|no such host|unexpected eof|failed to respond|server closed idle connection|connection attempt failed|^\s*EOF\s*$'
+}
+
+function Test-RetryablePullError([Exception]$Exception) {
+    $retryableWeb = @('ConnectFailure','ConnectionClosed','KeepAliveFailure','NameResolutionFailure','ReceiveFailure','SendFailure','Timeout')
+    $retryableSocket = @('TimedOut','NetworkDown','NetworkUnreachable','NetworkReset','ConnectionAborted','ConnectionReset','ConnectionRefused','HostDown','HostUnreachable','HostNotFound','TryAgain')
+    for ($current = $Exception; $null -ne $current; $current = $current.InnerException) {
+        if ($current -is [Net.WebException]) {
+            if ([string]$current.Status -in $retryableWeb) { return $true }
+            if ($current.Status -eq [Net.WebExceptionStatus]::ProtocolError -and $current.Response -is [Net.HttpWebResponse]) {
+                $response = $current.Response
+                try {
+                    $code = [int]$response.StatusCode
+                    if ($code -in @(408,504)) { return $true }
+                    if ($code -notin @(500,502,503)) { return $false }
+                    $stream = $response.GetResponseStream()
+                    if ($null -eq $stream) { return $false }
+                    $body = New-Object IO.StreamReader($stream)
+                    try {
+                        $buffer = New-Object char[] 4096
+                        $length = $body.ReadBlock($buffer, 0, $buffer.Length)
+                        $value = ConvertFrom-Json -InputObject ([string]::new($buffer, 0, $length))
+                        return (Test-RetryablePullMessage ([string]$value.error))
+                    } catch { return $false }
+                    finally { $body.Dispose() }
+                } finally { $response.Dispose() }
+            }
+            return $false
+        }
+        if ($current -is [Net.Sockets.SocketException]) { return ([string]$current.SocketErrorCode -in $retryableSocket) }
+        if ($current -is [TimeoutException]) { return $true }
+        if ($current.Message.StartsWith('Ollama pull: ', [StringComparison]::Ordinal)) {
+            return (Test-RetryablePullMessage ($current.Message.Substring('Ollama pull: '.Length)))
+        }
+    }
+    return $false
 }
 
 function Install-Model([string]$Model) {
@@ -41,23 +102,26 @@ function Install-Model([string]$Model) {
     $response = $request.GetResponse()
     $reader = New-Object IO.StreamReader($response.GetResponseStream())
     $previousStatus = ''
+    $receivedPullEvent = $false
     try {
         while ($null -ne ($line = $reader.ReadLine())) {
             if (!$line.Trim()) { continue }
             $event = ConvertFrom-Json -InputObject $line
-            if ($event.error) { throw "Ollama: $($event.error)" }
+            if ($event.error) { throw [InvalidOperationException]::new("Ollama pull: $($event.error)") }
+            if ($event.status -like 'pulling *') { $receivedPullEvent = $true }
             if ($event.status -eq 'success') { return }
-            $status = "Menyiapkan $Model..."
-            if ($event.total -ge 1MB) {
-                $percent = [Math]::Min(100, [Math]::Floor(100 * [double]$event.completed / $event.total))
-                $status = "Mengunduh ${Model}. Bagian aktif: $percent%."
-            }
-            if ($status -ne $previousStatus) {
-                Show-SetupStatus $status
-                $previousStatus = $status
+            $progress = Get-ModelPullProgress $event $Model
+            # Avoid logging every byte update. Show each new layer or stage immediately.
+            $fingerprint = "$($event.status)|$($event.digest)|$($progress.Percent)"
+            if ($fingerprint -ne $previousStatus) {
+                Show-SetupStatus $progress.Message $progress.Percent
+                $previousStatus = $fingerprint
             }
         }
-        throw "Unduhan $Model terputus sebelum selesai."
+        if ($receivedPullEvent) {
+            throw [Net.WebException]::new("Aliran unduhan $Model terputus sebelum selesai.", [Net.WebExceptionStatus]::ConnectionClosed)
+        }
+        throw "Ollama tidak mengirim status unduhan yang dapat diperiksa untuk $Model."
     } finally {
         $reader.Dispose()
         $response.Dispose()
@@ -79,10 +143,11 @@ if (!(Test-Path -LiteralPath $node) -or !(Test-Path -LiteralPath $ollama)) { thr
 
 Show-SetupStatus 'Langkah 2 dari 3. Memeriksa Hermes Agent.'
 if (!(Test-Path -LiteralPath $hermes)) {
-    Show-SetupStatus 'Mengunduh dan memasang Hermes Agent...'
+    Show-SetupStatus 'Mengunduh pemasang Hermes Agent...'
     $bootstrap = Join-Path $env:TEMP ('central-hermes-' + [guid]::NewGuid().ToString('N') + '.ps1')
     try {
         Invoke-WebRequest 'https://hermes-agent.nousresearch.com/install.ps1' -UseBasicParsing -OutFile $bootstrap
+        Show-SetupStatus 'Memasang Hermes Agent dan dependensinya...'
         $env:HERMES_HOME = $hermesHome
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $bootstrap -NonInteractive -SkipBrowser -SkipComputerUse -Channel stable
         if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $hermes)) { throw 'Pemasangan Hermes belum selesai.' }
@@ -105,13 +170,18 @@ function Test-Ollama {
     catch { return $false }
 }
 if (!(Test-Ollama)) {
+    Show-SetupStatus 'Menjalankan server Ollama dan menunggu siap...'
     Start-Process -FilePath $ollama -ArgumentList 'serve' -WindowStyle Hidden
     for ($attempt = 0; $attempt -lt 25 -and !(Test-Ollama); $attempt++) { Start-Sleep -Seconds 1 }
     if (!(Test-Ollama)) { throw 'Ollama belum dapat dijangkau di laptop ini.' }
 }
+Show-SetupStatus 'Memeriksa model yang sudah tersedia di laptop...'
 $models = (Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 5).models
 $baseModel = "qwen3.5:$ModelSize"
 $selectedModel = "qwen3.5-central:$ModelSize"
+$pendingModelFile = Join-Path $PSScriptRoot 'pending-model.txt'
+if (Test-Path -LiteralPath $pendingModelFile -PathType Leaf) { Remove-Item -LiteralPath $pendingModelFile -ErrorAction Stop }
+$deferredModel = $false
 
 $parameters = ''
 if ($models.name -contains $selectedModel) {
@@ -121,15 +191,27 @@ if ($models.name -contains $selectedModel) {
 if ($parameters -notmatch '(?m)^num_ctx\s+65536\s*$') {
     if ($models.name -notcontains $baseModel) {
         Show-SetupStatus "Mengunduh $baseModel. Proses ini dapat memerlukan beberapa menit."
-        Install-Model $baseModel
+        try { Install-Model $baseModel }
+        catch {
+            if (!(Test-RetryablePullError $_.Exception)) { throw }
+            $deferredModel = $true
+            Show-SetupStatus "Jaringan terputus. Unduhan $baseModel dilanjutkan oleh Central Studio saat online."
+        }
     }
-    Show-SetupStatus "Menyiapkan $selectedModel..."
-    $modelFile = Join-Path $PSScriptRoot 'Central.Modelfile'
-    (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Modelfile') -Raw).Replace('FROM qwen3.5:4b', "FROM $baseModel") |
-        Set-Content -LiteralPath $modelFile -Encoding ASCII
-    & $ollama create $selectedModel -f $modelFile
-    if ($LASTEXITCODE -ne 0) { throw 'Gagal menyiapkan varian model Central.' }
+    if (!$deferredModel) {
+        Show-SetupStatus "Menyiapkan $selectedModel..."
+        $modelFile = Join-Path $PSScriptRoot 'Central.Modelfile'
+        (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Modelfile') -Raw).Replace('FROM qwen3.5:4b', "FROM $baseModel") |
+            Set-Content -LiteralPath $modelFile -Encoding ASCII
+        & $ollama create $selectedModel -f $modelFile
+        if ($LASTEXITCODE -ne 0) { throw 'Gagal menyiapkan varian model Central.' }
+    }
 }
 
-Show-SetupStatus "Model $selectedModel siap. Menyelesaikan pemasangan..."
 Set-Content -LiteralPath (Join-Path $PSScriptRoot 'selected-model.txt') -Value $selectedModel -Encoding ASCII
+if ($deferredModel) {
+    Set-Content -LiteralPath $pendingModelFile -Value $baseModel -Encoding ASCII
+    Show-SetupStatus "Pemasangan dapat selesai. Unduhan $baseModel tertunda sampai online."
+} else {
+    Show-SetupStatus "Model $selectedModel siap. Menyelesaikan pemasangan..."
+}

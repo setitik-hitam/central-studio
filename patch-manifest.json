@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "version": "1.0.21",
-  "generation": "195487e06ce514a6eed3326d2f30f251a2f792c6f2cd672024c543f4f861d8f3",
+  "version": "1.0.26",
+  "generation": "cd83b923665d0a8bad11c48a023d9f7b7f9a1c5ba0dd672a6f83bf35874cff6c",
   "files": {
-    "app.js": "f49d7252eb67e1cf5d42d430efb17c431d1385f67bc4899cbb5067f7a8ec3d85",
-    "company-profile.mjs": "1f325ac4223bb1212742c12be99382126a873faa46827cecb77bec59f4a5780b",
+    "app.js": "ba55d04cb3a57e88a0c143cc399fb89202111300f4f7a27c3d243759f8f24b01",
+    "company-profile.mjs": "0d5ab224fa7394f3dbbe57482d209d302ff928a51c6a442f929995b5fd76a0f3",
     "hermes-control.mjs": "e457ae19b7c644247dd906341b2788ab45de22752c38f206e049d214bac07686",
-    "index.html": "4c4af0c9c548673f30ee0b6d70cb8f9fb0fd6cdc10023729012c3771c9966bbc",
+    "index.html": "3b276729095268c1d3859eb793f32cd88d20f0adb8d3d27dc4bf0a4c46e88044",
     "patch-update.mjs": "eb206b9c7361a9a75285303082c766aba4e23864d19d0874a611245aaac7a552",
-    "server.mjs": "82353f45ede70c7e6e14d57b25432a133961a5fb57f4a8c82e4c1204c5299056",
-    "style.css": "06867db42bdc213b4efd6d6dcf0eb3699b6b158b60634c6a259e89b708ef0a9f",
+    "server.mjs": "11e599b84d76b5b0154f23dd26f152c43f53b244d6849792289de9b0f5656f89",
+    "style.css": "0a77d9c196c000cf33df8cf2545198e514c76f1577d46cb2756d3fb4f1adec18",
     "updater.mjs": "a1fd344768f04c1d6f05f78cc8e4349f5ed6f8759a8a6d44da8aa35742aabbcb"
   }
 }

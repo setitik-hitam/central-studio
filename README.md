@@ -19,9 +19,18 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
 
-## Build installer
+## Apa yang baru di 1.0.26
 
-Jalankan `powershell -ExecutionPolicy Bypass -File installer/build.ps1` di Windows dengan Inno Setup 6.7. Gunakan parameter `-Compiler` jika lokasi Inno Setup berbeda. Publikasikan `Central-Studio-Setup.exe`, `version.json`, `patch-manifest.json`, dan sumber rilis dalam commit yang sama. Pertahankan perubahan nomor versi di `installer.iss`, kebijakan privasi, dan `version.json` agar konsisten.
+- Mode Cepat dapat memilih model chat yang sudah terpasang di Ollama. Model ringan 4B dipertahankan hingga 15 menit setelah respons.
+- Cari isi riwayat dan simpan percakapan ke Markdown lokal.
+- Installer menampilkan progres per bagian unduhan dan saat memasang file. Unduhan yang sudah dipilih dan terputus karena koneksi dapat dicoba lagi di latar ketika Central Studio dibuka.
+- Hybrid cloud publik belum diaktifkan. Chat memakai model lokal tanpa akun atau kunci API.
+
+Paket ini telah melewati validasi build dan uji simulasi. Installer belum melewati uji pemasangan, pembaruan, dan pencopotan pada Windows bersih.
+
+## Sumber installer
+
+Rilis 1.0.26 dibangun dengan compiler C# .NET Framework di Windows. Sumber bootstrapper ada di installer/bootstrap-free. Skrip Inno Setup lama disimpan sebagai referensi, bukan jalur build untuk paket 1.0.26. Pembaruan 1.0.26 menggunakan installer lengkap.
 
 ## Pembaruan
 

@@ -1,0 +1,3 @@
+
+# Preserve byte-for-byte runtime files used by the updater manifest.
+installer/app/* -text !eol

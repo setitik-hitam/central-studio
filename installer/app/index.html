@@ -15,6 +15,7 @@
       <div class="brand"><span class="mark" aria-hidden="true">C</span><div>Central <span>Studio</span><small>RUANG KERJA LOKAL</small></div></div>
       <button class="new-chat" id="new-chat"><span aria-hidden="true">＋</span> Percakapan baru</button>
       <div class="history-label">RIWAYAT</div>
+      <input type="search" id="history-search" class="history-search" aria-label="Cari judul atau isi riwayat" placeholder="Cari riwayat…" maxlength="150" autocomplete="off">
       <div class="history-panel">
         <nav class="history" id="history" aria-label="Riwayat percakapan"></nav>
         <details class="archive" id="archive" hidden>
@@ -32,6 +33,7 @@
         <span class="app-version" id="app-version" hidden></span>
         <span class="app-version" id="update-state" role="status">Memeriksa pembaruan...</span>
         <button type="button" class="update-link" id="update-link" hidden>Ada update terbaru</button>
+        <span class="app-version" id="model-download" role="status" hidden></span>
         <div class="status" id="status" role="status"><span></span> Memeriksa koneksi</div>
       </header>
       <section class="viewport" id="viewport" aria-label="Isi percakapan">
@@ -57,13 +59,18 @@
         <form class="composer" id="composer">
           <label class="sr-only" for="prompt">Pesan untuk Central</label>
           <textarea id="prompt" rows="2" maxlength="24000" placeholder="Tulis pesan untuk Central…" required></textarea>
+          <div class="chat-actions"><button type="button" id="export-current" hidden>Simpan percakapan (.md)</button></div>
           <div class="mode-controls">
             <label for="mode">Mode</label>
             <select id="mode" aria-describedby="mode-detail">
               <option value="fast" selected>Cepat</option>
               <option value="work">Kerja</option>
             </select>
+            <label id="fast-model-label" for="fast-model" hidden>Model lokal</label>
+            <select id="fast-model" hidden><option value="">Otomatis</option></select>
             <label id="deep-label"><input id="deep" type="checkbox"> Analisis mendalam</label>
+            <label id="hybrid-label" hidden><input id="hybrid" type="checkbox" aria-describedby="hybrid-note"> Hybrid</label>
+            <span id="hybrid-note" hidden>Hybrid mengirim teks percakapan ke layanan cloud Central Studio. Jika cloud tidak tersedia, model lokal dipakai.</span>
             <span id="mode-detail">Tanya jawab lokal tanpa alat.</span>
           </div>
           <div class="compose-controls"><span id="activity" role="status">Enter untuk kirim · Shift+Enter untuk baris baru</span><button type="button" id="stop" hidden>Hentikan</button><button type="submit" id="send">Kirim <span aria-hidden="true">✦</span></button></div>

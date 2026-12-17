@@ -10,6 +10,10 @@ let optionsChat = null;
 const historyRows = new Map();
 const shortcut = 'Enter untuk kirim · Shift+Enter untuk baris baru';
 let models = { fast: '', work: '' };
+let fastModelList = [];
+let fastDraftModel = '';
+let cloudConfigured = false;
+let hybridDraft = false;
 
 function save() {
   try { localStorage.setItem(storageKey, JSON.stringify(chats)); } catch {
@@ -124,7 +128,12 @@ function renderHistory() {
   archived.replaceChildren();
   historyRows.clear();
   let archivedCount = 0;
+  const terms = $('history-search').value.trim().toLocaleLowerCase('id').split(/\s+/).filter(Boolean);
   for (const chat of chats) {
+    if (terms.length) {
+      const searchable = [chat.title, ...chat.messages.map(({text}) => text)].join('\n').toLocaleLowerCase('id');
+      if (!terms.every((term) => searchable.includes(term))) continue;
+    }
     const row = element('div', 'history-row');
     historyRows.set(chat, row);
     const button = element('button', '', chat.title);
@@ -178,7 +187,8 @@ function renderHistory() {
     if (chat.archived) archivedCount++;
     (chat.archived ? archived : active).append(row);
   }
-  if (!active.childElementCount) active.append(element('p', '', 'Belum ada percakapan'));
+  if (!active.childElementCount) active.append(element('p', '', terms.length ? 'Tidak ada kecocokan di riwayat aktif.' : 'Belum ada percakapan'));
+  if (terms.length && archivedCount) $('archive').open = true;
   $('archive').hidden = archivedCount === 0;
   $('archive-count').textContent = '(' + archivedCount + ')';
 }
@@ -201,13 +211,25 @@ function render() {
   if (current) $('mode').value = current.mode || 'work';
   updateMode();
   $('new-chat').disabled = busy;
+  $('export-current').hidden = !current?.messages.length;
+  $('export-current').disabled = busy;
   $('send').disabled = busy || serverBusy || !ready;
   scrollToLatest();
 }
 
 function updateMode() {
   const fast = $('mode').value === 'fast';
-  const model = models[fast ? 'fast' : 'work'];
+  const picker = $('fast-model');
+  const selected = current ? (current.fastModel || '') : fastDraftModel;
+  picker.hidden = $('fast-model-label').hidden = !fast;
+  picker.disabled = busy || fastModelList.length === 0;
+  $('hybrid-label').hidden = !fast || !cloudConfigured;
+  $('hybrid').disabled = busy || !cloudConfigured;
+  $('hybrid').checked = cloudConfigured && Boolean(current ? current.hybrid : hybridDraft);
+  $('hybrid-note').hidden = !fast || !$('hybrid').checked;
+  const availableSelection = fastModelList.includes(selected) ? selected : '';
+  if (fast) picker.value = availableSelection;
+  const model = fast ? (availableSelection || models.fast) : models.work;
   if (model) $('model-name').textContent = model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B');
   $('mode').disabled = busy || Boolean(current?.messages.length);
   $('deep-label').hidden = fast;
@@ -232,8 +254,31 @@ async function updateStatus() {
       $('app-version').textContent = 'CS v' + health.version;
       $('app-version').hidden = false;
     }
+    cloudConfigured = health.cloudConfigured === true;
+    const downloading = $('model-download');
+    const d = health.modelDownload;
+    downloading.hidden = !d;
+    if (d) {
+      const label = d.phase === 'downloading' ? 'Unduh model' + (Number.isInteger(d.percent) ? ' · ' + d.percent + '% bagian ini' : '…')
+        : d.phase === 'waiting' ? 'Unduhan menunggu · coba lagi otomatis'
+        : d.phase === 'complete' ? 'Model baru siap'
+        : 'Menyiapkan model…';
+      downloading.textContent = label;
+      downloading.title = d.model + ' · ' + label;
+    }
     if (health.model) {
       models = { fast: health.fastModel || health.model, work: health.model };
+      const names = Array.isArray(health.fastModels) ? health.fastModels : [];
+      if (JSON.stringify(names) !== JSON.stringify(fastModelList)) {
+        fastModelList = names;
+        const auto = element('option', '', 'Otomatis');
+        auto.value = '';
+        $('fast-model').replaceChildren(auto, ...names.map((name) => {
+          const option = element('option', '', name);
+          option.value = name;
+          return option;
+        }));
+      }
       updateMode();
     }
     ready = health.ready && health.ollama;
@@ -251,6 +296,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phases = {
   starting: 'Menyiapkan sesi…',
   processing: 'Memproses konteks dan menunggu model…',
+  cloud: 'Mencoba Cloud Central…',
+  writingCloud: 'Cloud Central sedang menjawab…',
+  fallback: 'Cloud tidak terjangkau. Beralih ke model lokal…',
   reviewing: 'Meninjau hasil alat…',
   writing: 'Menyusun jawaban…',
 };
@@ -284,7 +332,10 @@ async function track(chat, request) {
   const elapsed = element('span', 'elapsed');
   elapsed.setAttribute('aria-hidden', 'true');
   progress.append(element('span', 'progress-spinner'), phase, elapsed);
-  const hint = element('div', 'progress-hint', 'Jawaban pertama di model lokal bisa memerlukan beberapa menit.');
+  const fast = chat.mode === 'fast';
+  const hint = element('div', 'progress-hint', fast
+    ? 'Model lokal perlu dimuat jika belum aktif. Pesan berikutnya biasanya lebih cepat.'
+    : 'Jawaban pertama di model lokal bisa memerlukan beberapa menit.');
   const preview = element('div', 'response-preview');
   body.append(progress, hint, preview);
   let startedAt = chat.pending.startedAt;
@@ -340,7 +391,9 @@ async function track(chat, request) {
         const answer = result.cancelled
           ? [result.text, 'Tugas dihentikan.'].filter(Boolean).join('\n\n')
           : result.error || result.text || job.text || 'Central selesai tanpa jawaban teks.';
-        chat.messages.push({ role: 'assistant', text: answer, error: Boolean(result.error || result.cancelled) });
+        const route = result.partial ? '\n\n_Koneksi cloud terputus; jawaban ini belum lengkap._'
+          : result.fallback ? '\n\n_Dijawab oleh model lokal karena cloud tidak terjangkau._' : '';
+        chat.messages.push({ role: 'assistant', text: answer + route, error: Boolean(result.error || result.cancelled || result.partial) });
         break;
       }
       const nextPhase = job.stopping ? 'Menghentikan tugas…'
@@ -352,7 +405,7 @@ async function track(chat, request) {
         displayText(preview, lastText);
         scrollToLatest();
       }
-      await delay(1300);
+      await delay(fast ? (job.phase.startsWith('writing') ? 350 : 500) : 1300);
     }
   } catch (error) {
     chat.messages.push({ role: 'assistant', text: error.message || 'Status pesan tidak bisa diperiksa.', error: true });
@@ -380,6 +433,9 @@ function submit(event) {
   }
   const chat = current;
   const mode = chat.mode || 'work';
+  const fastModel = mode === 'fast' ? $('fast-model').value : '';
+  const hybrid = mode === 'fast' && cloudConfigured && $('hybrid').checked;
+  if (mode === 'fast') Object.assign(chat, { fastModel, hybrid });
   const history = chat.messages.filter((turn) => !turn.error).slice(-10)
     .map(({ role, text }) => ({ role, content: text.slice(-1000) }));
   const deep = mode === 'work' && $('deep').checked;
@@ -391,13 +447,34 @@ function submit(event) {
   track(chat, () => fetch('/api/chat', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ prompt, sessionId: chat.sessionId, jobId, mode, history, deep }),
+    body: JSON.stringify({ prompt, sessionId: chat.sessionId, jobId, mode, history, deep, fastModel, hybrid }),
   }));
 }
 
 $('composer').addEventListener('submit', submit);
 $('stop').addEventListener('click', stopCurrentJob);
 $('mode').addEventListener('change', updateMode);
+$('fast-model').addEventListener('change', () => {
+  if (current) {
+    current.fastModel = $('fast-model').value;
+    save();
+  } else fastDraftModel = $('fast-model').value;
+  updateMode();
+});
+$('hybrid').addEventListener('change', () => {
+  if (current) {
+    current.hybrid = $('hybrid').checked;
+    save();
+  } else hybridDraft = $('hybrid').checked;
+  updateMode();
+});
+$('history-search').addEventListener('input', () => {
+  optionsChat = null;
+  renderHistory();
+});
+$('export-current').addEventListener('click', () => {
+  if (current?.messages.length && !busy) exportChat(current);
+});
 $('prompt').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
