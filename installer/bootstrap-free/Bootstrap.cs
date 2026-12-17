@@ -15,12 +15,12 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Central Studio Setup")]
 [assembly: AssemblyProduct("Central Studio")]
 [assembly: AssemblyCompany("Central Computer")]
-[assembly: AssemblyVersion("1.0.26.0")]
-[assembly: AssemblyFileVersion("1.0.26.0")]
-[assembly: AssemblyInformationalVersion("1.0.26")]
+[assembly: AssemblyVersion("1.0.27.0")]
+[assembly: AssemblyFileVersion("1.0.27.0")]
+[assembly: AssemblyInformationalVersion("1.0.27")]
 
 internal static class Bootstrap {
-    const string Version = "1.0.26";
+    const string Version = "1.0.27";
     const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CentralStudio.Desktop_is1";
     const string Uninstaller = "Central Studio Uninstall.exe";
     static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

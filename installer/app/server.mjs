@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, access, rmdir, unlink } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { companyAnswer } from './company-profile.mjs';
+import { companyAnswer, modesText, officialIdentityAnswer, productFacts, studioIdentity } from './company-profile.mjs';
 import { hermesControl } from './hermes-control.mjs';
 import { newerVersion, openInstaller, prepareUpdate } from './updater.mjs';
 import { activateRuntime } from './patch-update.mjs';
@@ -159,7 +159,7 @@ function selectableFastModels(names) {
   return names;
 }
 
-const identityText = 'Saya Central Studio (CS), asisten AI untuk Windows yang dikembangkan oleh Central Computer. Di mode Cepat, saya bisa membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Di mode Kerja, saya bisa membantu tugas yang melibatkan file dan terminal sesuai izin akun Windows kamu.';
+const identityText = studioIdentity + '\n\n' + modesText;
 
 function technologyAnswer(prompt, model) {
   const question = prompt.toLowerCase().replace(/[,.!?]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -242,7 +242,7 @@ async function fastReply(job, prompt, history, signal, requestedModel, hybrid) {
   try {
     job.phase = 'processing';
     const messages = [
-      { role: 'system', content: identityText + ' Jawab dalam bahasa Indonesia. Jawab langsung berdasarkan informasi yang tersedia. Jika tugas memerlukan file, terminal, atau memori Hermes, arahkan pengguna ke mode Kerja.' },
+      { role: 'system', content: productFacts({ cloudConfigured: Boolean(cloudGateway), version: appVersion }) + ' Jawab dalam bahasa Indonesia. Jawab langsung berdasarkan informasi yang tersedia. Jika tugas memerlukan file, terminal, atau memori Hermes, arahkan pengguna ke mode Kerja.' },
       ...history,
       { role: 'user', content: prompt },
     ];
@@ -318,7 +318,7 @@ async function chat(request, response) {
   const requestedModel = mode === 'fast' ? fastModel : '';
   const model = mode === 'fast' ? (requestedModel || quickModel(modelInventory.names)) : localModel;
   const modelKnown = !requestedModel || selectableFastModels(modelInventory.names).includes(requestedModel);
-  const standardAnswer = modelKnown ? (isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt, model) || companyAnswer(prompt, history.slice(-10)))) : null;
+  const standardAnswer = officialIdentityAnswer(prompt, history.slice(-10), { cloudConfigured: Boolean(cloudGateway), version: appVersion }) || (modelKnown ? (isIdentityQuestion(prompt) ? identityText : (technologyAnswer(prompt, model) || companyAnswer(prompt, history.slice(-10)))) : null);
   if (standardAnswer) {
     job.phase = 'done';
     job.text = standardAnswer;

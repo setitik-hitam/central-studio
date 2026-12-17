@@ -1,6 +1,6 @@
 # Central Studio
 
-Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Mode **Cepat** adalah pilihan awal untuk chat baru. Mode ini membantu menjawab pertanyaan dan mengolah teks. Jika model pilihan adalah 9B dan 4B sudah tersedia di Ollama, mode Cepat memakai 4B untuk mengurangi waktu tunggu. Mode **Kerja** menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal. Periksa jawaban dan perubahan yang dibuat AI sebelum mengandalkannya.
+Central Studio adalah asisten AI gratis untuk Windows yang dikembangkan oleh tim teknisi dan developer Central Computer di Aceh, untuk membantu pelanggan dan siapa saja yang membutuhkan solusi. Mode **Cepat** adalah pilihan awal untuk chat baru. Mode ini membantu menjawab pertanyaan dan mengolah teks. Jika model pilihan adalah 9B dan 4B sudah tersedia di Ollama, mode Cepat memakai 4B untuk mengurangi waktu tunggu. Mode **Kerja** menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal. Periksa jawaban dan perubahan yang dibuat AI sebelum mengandalkannya.
 
 ## Pasang di Windows
 
@@ -18,6 +18,11 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 ## Uninstall
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
+
+## Apa yang baru di 1.0.27
+
+- Jawaban bawaan tentang Central Studio dan Central Computer di Aceh dapat digunakan tanpa koneksi internet atau model aktif.
+- Izin usaha toko dibedakan dari lisensi perangkat lunak. Informasi yang belum resmi tidak ditebak.
 
 ## Apa yang baru di 1.0.26
 
@@ -46,10 +51,10 @@ Untuk bantuan pemasangan, penggunaan, atau pembaruan, pilih **Bantuan via WhatsA
 
 *Where Technology Meets Trust*
 
-Central Computer adalah toko komputer dan gadget yang melayani jual beli, servis, dan instalasi perangkat untuk pelajar, pekerja, bisnis, hingga gamer. Produknya meliputi laptop baru dan second, komputer rakitan dan build-up PC, PlayStation, printer, CCTV, serta aksesori komputer dan gadget.
+Central Computer adalah toko ritel dan servis komputer asal Aceh. Tim kami senang ngulik komputer dan membantu orang menemukan solusi sesuai kebutuhan dan anggaran, bukan sekadar menjual barang. Produknya meliputi laptop baru dan second, komputer rakitan dan build-up PC, PlayStation, printer, CCTV, serta aksesori komputer dan gadget.
 
 | Cabang | Alamat | Telepon |
 |---|---|---|
-| Lhokseumawe | Jl. Samudra, Deretan Suzuya Mall, Depan JNE | 0811 6300 315 |
+| Lhokseumawe | Jl. Samudra Baru, Deretan Suzuya Mall, Depan JNE | 0811 6300 315 |
 | Banda Aceh | Jl. Pocut Baren No. 47E, Keuramat, Kec. Kuta Alam, Kota Banda Aceh | 0822 3300 4343 |
 | Langsa | Jl. Jend. A. Yani No. 84, Depan Bambu Runcing, Seberang BreadBoy | 0852 1519 1915 |

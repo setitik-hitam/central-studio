@@ -1,4 +1,16 @@
-const introduction = 'Central Computer adalah toko komputer dan gadget yang melayani jual beli, servis, dan instalasi perangkat. Usaha ini melayani pelajar, pekerja, bisnis, hingga gamer di Lhokseumawe, Banda Aceh, dan Langsa. Central Computer juga mengembangkan Central Studio.';
+export const companyIdentity = 'Central Computer adalah toko ritel dan servis komputer asal Aceh, dengan cabang di Lhokseumawe, Banda Aceh, dan Langsa. Tim kami senang ngulik komputer dan membantu orang menemukan solusi yang sesuai dengan kebutuhan dan anggaran mereka, bukan sekadar menjual barang.';
+export const studioIdentity = 'Saya Central Studio (CS), asisten AI gratis untuk Windows yang dikembangkan oleh tim teknisi dan developer Central Computer di Aceh. Saya dibuat untuk membantu pelanggan dan siapa saja yang butuh bantuan, baik untuk masalah komputer maupun tugas sehari-hari.';
+export const modesText = 'Mode Cepat membantu menjawab pertanyaan, membuat draf, dan merangkum teks. Mode Kerja menggunakan Hermes Agent untuk membantu tugas yang melibatkan file dan terminal sesuai izin dan pengaturan pengguna.';
+const licenseText = 'Central Studio gratis digunakan. Izin usaha Central Computer berbeda dari lisensi perangkat lunak Central Studio. Saya tidak bisa mengonfirmasi jenis lisensi perangkat lunak, lisensi ulang, atau hak redistribusi tanpa ketentuan resmi yang jelas.';
+const freeText = 'Central Studio gratis digunakan dengan model lokal, tanpa akun atau kunci API. Internet diperlukan untuk mengunduh aplikasi, dependensi, atau model yang belum terpasang. Kinerja dan kapasitas bergantung pada perangkat serta model yang dipakai.';
+export const identityFacts = [
+  studioIdentity, companyIdentity, modesText, freeText, licenseText,
+  'Untuk pertanyaan tentang asal, sebut Aceh, bukan Sumatera Utara. Jangan mengarang kutipan, afiliasi, klaim lisensi, aktivasi, harga, stok, garansi, atau jadwal cabang. Jika tidak ada informasi resmi, sampaikan dengan jelas.',
+].join('\n');
+
+
+const introduction = companyIdentity;
+
 
 const products = [
   'Laptop baru dan laptop second',
@@ -11,7 +23,7 @@ const products = [
 
 const services = [
   'Jual beli laptop dan PC',
-  'Servis bergaransi untuk semua jenis perangkat',
+  'Servis komputer sesuai kondisi perangkat dan hasil pengecekan',
   'Instalasi dan perawatan',
   'Konsultasi kebutuhan perangkat',
 ];
@@ -26,7 +38,7 @@ const strengths = [
 const branches = [
   {
     city: 'Lhokseumawe',
-    address: 'Jl. Samudra, Deretan Suzuya Mall, Depan JNE',
+    address: 'Jl. Samudra Baru, Deretan Suzuya Mall, Depan JNE',
     phone: '0811 6300 315',
   },
   {
@@ -44,9 +56,9 @@ const branches = [
 const list = (title, items) => title + '\n' + items.map((item) => '• ' + item).join('\n');
 const describeBranch = ({ city, address, phone }) => `Central Computer ${city}\n${address}\nTelepon ${phone}`;
 const addresses = branches.map(describeBranch).join('\n\n');
-const tradeIn = 'Central Computer tidak menerima tukar tambah (trade-in). Jika kamu ingin menjual laptop atau PC secara terpisah, hubungi cabang untuk menanyakan apakah unitnya bisa diterima.';
-const secondhandQuality = 'Barang second telah lulus quality control berlapis oleh tim Central Computer dan bergaransi toko, umumnya 3–6 bulan. Masa dan ketentuan pastinya mengikuti unit yang dipilih.';
-const secondhand = 'Barang second di Central Computer bisa berupa unit lelang atau refurbished. ' + secondhandQuality;
+const tradeIn = 'Central Computer tidak menerima tukar tambah (trade-in). Central Computer saat ini belum menerima pembelian barang bekas dari perorangan.';
+const secondhandQuality = 'Unit second dicek oleh tim Central Computer. Kondisi, garansi, dan ketentuannya perlu dikonfirmasi untuk unit yang dipilih.';
+const secondhand = 'Asal dan kondisi setiap unit second berbeda. ' + secondhandQuality;
 
 export const companyProfile = [
   'CENTRAL COMPUTER\nPusat Komputer & Gadget\nWhere Technology Meets Trust',
@@ -79,6 +91,73 @@ function normalize(text) {
 function findBranch(question) {
   return branches.find(({ city }) => new RegExp('\\b' + city.toLowerCase() + '\\b').test(question));
 }
+
+const capabilities = [
+ ['Mode Cepat', /\b(?:mode cepat|draf|rangkum)\b/, 'Mode Cepat digunakan untuk bertanya, membuat draf, dan meringkas teks; tidak menjalankan alat file atau terminal.'],
+ ['Mode Kerja', /\b(?:mode kerja|hermes|file|folder|terminal|dokumen|skill|memori|analisis mendalam)\b/, 'Mode Kerja memakai Hermes Agent untuk membantu tugas file, terminal, memori lokal, dan skill sesuai izin dan konfigurasi. Opsi Analisis mendalam tersedia di mode ini. Tidak ada editor Word khusus.'],
+ ['Model lokal', /\b(?:ollama|ganti model|pilih model|model lokal)\b/, 'Di Mode Cepat pilih Otomatis atau model chat lokal yang sudah terpasang lewat Ollama. Installer menawarkan Qwen3.5 2B, 4B, atau 9B. Mode Kerja memakai model yang dikonfigurasi saat pemasangan.'],
+ ['Riwayat dan ekspor', /\b(?:arsip|arsipkan|riwayat|ekspor|export|markdown|simpan chat|simpan percakapan)\b/, 'Gunakan Cari riwayat untuk mencari judul atau isi. Menu sesi bisa mengarsipkan, mengembalikan dari arsip, mengekspor, atau menghapus sesi. Buka chat dan klik Simpan percakapan (.md) untuk menyimpan salinan lokal.'],
+ ['Installer', /\b(?:installer|progres|persentase|unduh|download)\b/, 'Installer menampilkan progres per tahap dan persen per bagian unduhan bila tersedia. Unduhan model yang sudah dipilih dan terputus karena koneksi bisa dicoba lagi di latar; CS tidak mengunduh semua model otomatis.'],
+ ['Pembaruan', /\b(?:update|pembaruan)\b/, 'CS memeriksa versi saat dibuka dan tiap jam. Klik Ada update terbaru jika tersedia. Perubahan yang kompatibel cukup mengunduh file yang berubah lalu restart; perubahan installer memerlukan paket penuh.'],
+ ['Pembatalan', /\b(?:hentikan|berhenti|stop|batalkan|batal)\b/, 'Klik Hentikan saat tersedia. Di Mode Kerja, dukungannya bergantung pada Hermes. Tindakan yang sudah selesai tidak otomatis dibatalkan.'],
+ ['Bantuan', /\b(?:bantuan|lapor)\b/, 'Bantuan via WhatsApp ada di bilah samping dan mengarah ke Central Computer Lhokseumawe.'],
+];
+const naming = 'CS adalah singkatan Central Studio, nama aplikasinya; Central Computer adalah nama tokonya. Central menghubungkan aplikasi dengan tokonya dan Studio bisa dipahami sebagai ruang kerja untuk bertanya, belajar, dan menyelesaikan tugas.';
+const hybridFact = (enabled) => 'Hybrid ' + (enabled ? 'tersedia di Mode Cepat pada instalasi ini. Fitur ini mengirim teks ke layanan cloud dan dapat kembali ke model lokal sebelum respons mulai tampil.' : 'belum aktif di instalasi ini. Chat berjalan lokal; setelah model dan dependensi terpasang, internet tidak diperlukan untuk chat lokal.');
+export function productFacts({ cloudConfigured = false, version = '' } = {}) {
+  return [identityFacts, naming, ...capabilities.map(([, , fact]) => fact), hybridFact(cloudConfigured), version ? 'Versi aplikasi: ' + version + '.' : ''].join('\n');
+}
+
+function capabilityAnswer(q, { cloudConfigured = false, version = '' }) {
+  const explicit = /\b(?:central studio|cs)\b/.test(q) && !/\bcentral (?:computer|komputer)\b/.test(q);
+  const clean = q.replace(/\b(?:central studio|cs)\b/g, '').replace(/\s+/g, ' ').trim();
+  if (/^(?:apa (?:arti|kepanjangan) (?:nama )?(?:cs|central studio)|(?:cs|central studio) (?:singkatan apa|itu singkatan apa|kepanjangannya apa)|(?:kenapa|mengapa) (?:nama(?:nya|mu)? )?(?:central studio|cs)|(?:cs|central studio) (?:kenapa|mengapa) (?:namanya )?(?:central studio|cs))$/.test(q)) return naming;
+  if (/^(?:apa saja (?:fitur(?:nya|mu)?|kemampuan(?:nya|mu)?|yang bisa kamu lakukan)|apa yang bisa kamu lakukan|fitur(?:nya|mu| aplikasi)?(?: lengkap| apa saja| apa)?|kamu bisa apa|jelaskan (?:semua )?fitur(?:nya|mu)?|bisa apa saja)$/.test(clean)) {
+    return 'Fitur Central Studio\n\n' + capabilities.map(([label,,fact]) => '• ' + label + ': ' + fact).join('\n') + '\n• ' + hybridFact(cloudConfigured);
+  }
+  if ((explicit || /\bversimu\b/.test(q)) && /^(?:versi(?: aplikasi|mu|nya)?(?: berapa| apa)?|berapa versi(?:mu|nya)?)$/.test(clean)) return version ? 'Central Studio versi ' + version + '.' : null;
+  const productTopic = /\b(?:hybrid|mode cepat|mode kerja|analisis mendalam|riwayat|simpan percakapan|update)\b/.test(clean);
+  if (!(explicit || productTopic) || !/^(?:apakah|apa|bisa|bagaimana|gimana|cara|kenapa|di mana|dimana|bedanya|perbedaan|jelaskan)\b/.test(clean) ||
+      clean.split(' ').length > 12 || /\b(?:buatkan|kerjakan|jalankan|hapus|tulis|beli)\b/.test(clean)) return null;
+  if (/\b(?:hybrid|offline|online|cloud)\b/.test(clean)) return hybridFact(cloudConfigured);
+  if (/\bmode cepat\b/.test(clean) && /\bmode kerja\b/.test(clean)) return modesText;
+  return capabilities.find(([, pattern]) => pattern.test(clean))?.[2] ?? null;
+}
+
+
+export function officialIdentityAnswer(prompt, history = [], runtime = {}) {
+  const q = normalize(prompt).replace(/^(siapa|apa)\s+sih\s+/, '$1 ').replace(/\s+kok hebat(?:-hebat)?$/, '').replace(/[;()"“”]/g, '').trim();
+  const studio = /\b(?:central studio|cs)\b/;
+  const intro = '(?:siapa(?: sebenarnya)?|apa)(?: itu)?';
+  const lastContext = [...history].reverse()
+    .filter((turn) => turn?.role === 'user' && typeof turn.content === 'string')
+    .slice(0, 4).map((turn) => normalize(turn.content)).find((turn) => studio.test(turn) || subject.test(turn)) || '';
+  const isBoth = subject.test(q) && studio.test(q);
+  const aboutBoth = isBoth && (/^(?:apa|siapa|jelaskan|bedanya|apa bedanya|perbedaan|hubungan|apa hubungan|ceritakan)\b/.test(q));
+  if (aboutBoth && !/\b(?:lisensi|garansi|harga|stok|file|dokumen|kode)\b/.test(q)) return companyIdentity + '\n\n' + studioIdentity;
+
+  const companyQuery = new RegExp('^(?:' + intro + ' central (?:computer|komputer)(?: itu)?|central (?:computer|komputer)(?: itu)? (?:apa|siapa|toko apa|usaha apa|itu toko komputer)|(?:jelaskan|profil|tentang|ceritakan tentang) central (?:computer|komputer)|central (?:computer|komputer) itu toko komputer)$');
+  if (companyQuery.test(q) || (/^(?:ow+h* )?itu toko komputer$/.test(q) && subject.test(lastContext))) return companyIdentity;
+
+  if (/^(?:siapa|apa)(?: itu)? (?:central studio|cs)(?: itu)?$/.test(q) ||
+      /^(?:central studio|cs)(?: itu)? (?:apa|siapa)$/.test(q) ||
+      /^(?:tentang|jelaskan|kenalkan) (?:central studio|cs)$/.test(q) ||
+      /^(?:siapa(?: sebenarnya)? (?:kamu|anda|kau|lo|lu)|(?:kamu|anda|kau|lo|lu)(?: itu)? siapa|(?:apa|siapa) nama(?:mu| kamu| anda)|who are you|what is your name|perkenalkan diri(?:mu| kamu| anda)?)$/.test(q)) {
+    return studioIdentity + '\n\n' + modesText;
+  }
+  if (/^(?:siapa (?:yang (?:membuat|mengembangkan|bikin)|pembuat|developer) (?:kamu|anda|central studio|cs)|who (?:made|developed) you|(?:kamu|cs|central studio) (?:asalnya |berasal )?dari mana|(?:kamu|cs|central studio) (?:buatan siapa|dibuat di mana|dibuat dimana)|(?:tujuan|fungsi) (?:cs|central studio)(?: apa)?|(?:kenapa|mengapa) (?:cs|central studio) dibuat|(?:cs|central studio) (?:dibuat|dibangun) (?:untuk apa|oleh siapa))$/.test(q)) return studioIdentity;
+  if (/^(?:bagaimana|gimana) (?:kamu|anda|cs|central studio) (?:di ?bangun|di ?buat|di ?kembangkan)$/.test(q)) {
+    return studioIdentity + '\n\nChat lokal menggunakan model melalui Ollama. ' + modesText;
+  }
+  const hasStudioContext = studio.test(q) || studio.test(lastContext) || /\b(?:kamu|anda|lisensimu)\b/.test(q);
+  if (hasStudioContext && /^(?:apa |apakah )?(?:cs |central studio )?(?:sudah |udah )?(?:di ?lisensikan|berlisensi|punya lisensi(?: apa)?|ada lisensi|lisensinya apa|lisensi apa|open[ -]?source|sumber terbuka|lisensimu apa)(?: (?:cs|central studio|kamu|anda))?$/.test(q)) return licenseText;
+  if (hasStudioContext && /^(?:(?:apa |apakah |kenapa |mengapa )?(?:cs |central studio |ini )?(?:gratis|berbayar|tidak perlu bayar|perlu bayar|bisa gratis)|(?:maksudku )?ini (?:tidak|gak|nggak) perlu bayar|b(?:a|nya)nyak aplikasi lain harus berbayar tapi cs kenapa bisa gratis)$/.test(q)) return freeText;
+  if (hasStudioContext && /^(?:apa(?:kah)? )?(?:cs |central studio )?(?:akan |masih )?ada (?:batasan?|limit)(?: seperti token| atau limit| token)?$/.test(q)) {
+    return 'Chat lokal tidak ditagih per token. Tetap ada batas panjang konteks dan kebutuhan RAM sesuai model serta perangkat; gratis tidak berarti tanpa batas.';
+  }
+  return capabilityAnswer(q, runtime);
+}
+
 
 export function companyAnswer(prompt, history = []) {
   const question = normalize(prompt);
@@ -125,12 +204,12 @@ export function companyAnswer(prompt, history = []) {
     return 'Central Computer menyediakan garansi resmi, garansi toko, dan servis bergaransi. Jenis, masa berlaku, serta ketentuannya bergantung pada produk atau servis. Tanyakan sambil menyebutkan unit atau nomor nota bila ada. ' + contact;
   }
   if (/\b(?:taksir|tawaran|jual (?:laptop|pc|komputer) (?:bekas|second|seken|lama|saya)|(?:laptop|pc) (?:lama|bekas) (?:saya )?mau dijual|menerima (?:laptop|pc) bekas|beli (?:laptop|pc) bekas saya)\b/.test(search)) {
-    return 'Central Computer melayani jual beli laptop dan PC. Untuk menanyakan apakah unit bisa diterima dan mendapat penawaran harga, siapkan merek, tipe, spesifikasi, kondisi, dan kelengkapannya. ' + contact;
+    return 'Maaf, Central Computer saat ini belum menerima pembelian barang bekas dari perorangan. ' + contact;
   }
   const service = /\b(?:serv[ei]s|perbaiki|perbaikan|rusak|mati total|layar pecah|ganti layar|ganti baterai|perawatan|instalasi|instal ulang)\b/;
   if ((service.test(search) && !/^(?:serv[ei]s|(?:ada )?serv[ei]s apa saja)$/.test(search)) ||
       (followsCompany && service.test(precedingQuestion) && /\b(?:berapa lama|kapan selesai|biaya)\b/.test(search))) {
-    return 'Central Computer menerima servis semua jenis perangkat dan menyediakan instalasi serta perawatan. Teknisi perlu mengecek kondisi unit untuk memastikan penanganan, biaya, dan waktu pengerjaan. Sebutkan tipe perangkat serta gejalanya kepada cabang. ' + contact;
+    return 'Central Computer menyediakan servis komputer, instalasi, serta perawatan. Teknisi perlu mengecek kondisi unit untuk memastikan penanganan, biaya, dan waktu pengerjaan. Sebutkan tipe perangkat serta gejalanya kepada cabang. ' + contact;
   }
   const product = productTopics.find(([pattern]) => pattern.test(search))?.[1];
   if (/\b(?:harga|berapa|stok|ready|tersedia|promo|diskon|termurah)\b/.test(search)) {
