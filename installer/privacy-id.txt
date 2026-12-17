@@ -1,5 +1,5 @@
 KEBIJAKAN PRIVASI, DISCLAIMER AI, DAN PERSETUJUAN PEMASANGAN
-Central Studio 1.0.26
+Central Studio 1.0.29
 
 Tentang Central Studio
 Central Studio adalah asisten AI untuk Windows yang dikembangkan oleh Central Computer. Aplikasi ini menggunakan model Qwen melalui Ollama dan memanfaatkan Hermes Agent untuk mode Kerja.
@@ -20,6 +20,9 @@ Secara default, mode Cepat mengirim pesan ke Ollama yang berjalan di komputer in
 Mode Hybrid bersifat opsional dan tidak aktif jika alamat gateway belum diatur. Jika kamu mengaktifkannya, mode Cepat dapat mengirim pesan yang kamu tulis dan konteks percakapan yang disertakan ke gateway yang dikonfigurasi untuk menghasilkan jawaban. Gateway dan penyedia model dapat menerima alamat IP dan informasi teknis. Jangan masukkan data pribadi atau rahasia jika kamu tidak ingin mengirimkannya ke layanan eksternal. Gunakan mode lokal jika data harus tetap di laptop.
 
 Jika unduhan terputus, Central Studio dapat melanjutkan satu model yang dipilih saat aplikasi dibuka dan koneksi tersedia. Unduhan ini tidak mengirim pesan chat.
+
+Jam, lokasi, dan konteks lokal
+Jam mengikuti perangkat. CS meminta lokasi hanya setelah kamu menekan Baca lokasi dan memberi izin. Koordinat hanya tampil sementara di panel, tidak disimpan CS atau dikirim ke AI. Windows atau Edge dapat memakai penyedia lokasi sesuai pengaturanmu. Jika memilih Konteks lokal, kota yang kamu isi, jam, zona waktu, dan jadwal buatanmu tersedia untuk model lokal di Mode Cepat selama jendela terbuka. Chat itu tidak memakai Hybrid. Jawaban dan pesan tetap mengikuti penyimpanan riwayat lokal seperti biasa.
 
 Penghapusan aplikasi
 Kamu bisa menghapus Central Studio melalui Settings > Apps > Installed apps. Uninstall menghapus aplikasi dan pintasan yang dipasang. Profil browser, riwayat chat, data Hermes, model, dan dependensi seperti Node.js dan Ollama tetap tersimpan.

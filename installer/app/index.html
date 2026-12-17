@@ -43,6 +43,7 @@
               <div class="hero-label"><span aria-hidden="true">✳</span> CENTRAL</div>
               <h1 lang="ace" title="Salam anak negeri">Saleum aneuk Nanggroe</h1>
               <p>Diskusikan ide, baca kode, atau mulai tugas baru bersama Central.</p>
+              <div class="device-shortcuts"><button type="button" id="device-time">Jam perangkat</button><button type="button" id="device-location">Lokasi saya</button><button type="button" id="device-context">Konteks lokal</button></div>
             </div>
             <div class="orbit" aria-hidden="true"><i></i><b>✳</b></div>
           </div>
@@ -78,5 +79,22 @@
       </div>
     </main>
   </div>
+<dialog id="device-info" class="device-dialog" aria-labelledby="device-title">
+      <h2 id="device-title">Info perangkat</h2>
+      <p id="device-explain"></p>
+
+      <section id="context-controls" hidden>
+        <p>Kenalkan kota dan jadwalmu ke model lokal. Nama kota diisi sendiri; koordinat dari panel lokasi tidak digunakan.</p>
+        <label class="city-field">Kota (opsional) <input type="text" id="context-city" maxlength="60" autocomplete="off" placeholder="Contoh: Lhokseumawe"></label>
+        <fieldset><legend>Jam produktif (opsional)</legend><label>Mulai <input type="time" id="work-start"></label> <label>Selesai <input type="time" id="work-end"></label></fieldset>
+        <fieldset><legend>Jam istirahat (opsional)</legend><label>Mulai <input type="time" id="rest-start"></label> <label>Selesai <input type="time" id="rest-end"></label></fieldset>
+        <div class="device-controls"><button id="context-save" type="button">Gunakan di Mode Cepat</button><button id="context-disable" type="button">Nonaktifkan</button></div>
+      </section>
+      <p id="device-result" role="status" aria-live="polite"></p>
+      <div class="device-controls">
+        <button id="device-locate" type="button" hidden>Baca lokasi</button>
+        <form method="dialog"><button type="submit" autofocus>Tutup</button></form>
+      </div>
+    </dialog>
 </body>
 </html>

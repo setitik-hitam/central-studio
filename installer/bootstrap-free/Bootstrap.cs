@@ -15,12 +15,12 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("Central Studio Setup")]
 [assembly: AssemblyProduct("Central Studio")]
 [assembly: AssemblyCompany("Central Computer")]
-[assembly: AssemblyVersion("1.0.28.0")]
-[assembly: AssemblyFileVersion("1.0.28.0")]
-[assembly: AssemblyInformationalVersion("1.0.28")]
+[assembly: AssemblyVersion("1.0.29.0")]
+[assembly: AssemblyFileVersion("1.0.29.0")]
+[assembly: AssemblyInformationalVersion("1.0.29")]
 
 internal static class Bootstrap {
-    const string Version = "1.0.28";
+    const string Version = "1.0.29";
     const string Registration = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\CentralStudio.Desktop_is1";
     const string Uninstaller = "Central Studio Uninstall.exe";
     static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -300,25 +300,49 @@ internal static class Bootstrap {
         readonly ComboBox model = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 395 };
         readonly Label status = new Label { AutoSize=false, Dock=DockStyle.Fill, TextAlign=ContentAlignment.MiddleLeft };
         readonly ProgressBar progress = new ProgressBar { Dock=DockStyle.Fill, Visible=false, Minimum=0, Maximum=100 };
-        readonly Button install = new Button { Text="Pasang", AutoSize=true, Enabled=false, Anchor=AnchorStyles.Right };
+        readonly Button install = new Button { Text="Pasang", Width=120, Enabled=false, Dock=DockStyle.Right, Margin=new Padding(0) };
         bool busy;
         public Wizard() {
-            Text="Central Studio " + Version + " | Pemasangan"; Width=680; Height=565; MinimumSize=new Size(555, 480);
-            StartPosition=FormStartPosition.CenterScreen; Font=SystemFonts.MessageBoxFont;
-            var layout = new TableLayoutPanel {Dock=DockStyle.Fill, Padding=new Padding(16), ColumnCount=1, RowCount=8};
+            SuspendLayout();
+            Text = "Central Studio " + Version + " | Pemasangan";
+            StartPosition = FormStartPosition.CenterScreen;
+            Font = SystemFonts.MessageBoxFont;
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            ClientSize = new Size(665, 510);
+            MinimumSize = new Size(480, 420);
+            var layout = new TableLayoutPanel { Dock=DockStyle.Fill, Padding=new Padding(16), ColumnCount=1, RowCount=8, GrowStyle=TableLayoutPanelGrowStyle.FixedSize };
+            layout.SuspendLayout();
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+
+            var title = new Label { Text="Kebijakan Privasi dan Pilihan Model Lokal", Font=new Font(Font, FontStyle.Bold), AutoSize=true };
+            var privacy = new TextBox { Text=Privacy().Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", "\r\n"),
+                ReadOnly=true, Multiline=true, ScrollBars=ScrollBars.Vertical, Dock=DockStyle.Fill, WordWrap=true };
+            model.Dock = DockStyle.Top;
+            model.DropDownWidth = 300;
+            var footer = new Panel { Dock=DockStyle.Fill, Margin=new Padding(0), Padding=new Padding(0, 7, 0, 5) };
+            footer.Controls.Add(install);
+            layout.Controls.Add(title, 0, 0);
+            layout.Controls.Add(privacy, 0, 1);
+            layout.Controls.Add(accept, 0, 2);
+            layout.Controls.Add(model, 0, 3);
+            layout.Controls.Add(desktop, 0, 4);
+            layout.Controls.Add(status, 0, 5);
+            layout.Controls.Add(progress, 0, 6);
+            layout.Controls.Add(footer, 0, 7);
             Controls.Add(layout);
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute,45));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute,20));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(new Label { Text="Kebijakan Privasi dan Pilihan Model Lokal", Font=new Font(Font, FontStyle.Bold), AutoSize=true });
-            layout.Controls.Add(new TextBox { Text=Privacy(), ReadOnly=true, Multiline=true, ScrollBars=ScrollBars.Vertical, Dock=DockStyle.Fill });
-            layout.Controls.Add(accept); layout.Controls.Add(model); layout.Controls.Add(desktop);
-            layout.Controls.Add(status); layout.Controls.Add(progress); layout.Controls.Add(install);
+            AcceptButton = install;
+            layout.ResumeLayout(false);
+            ResumeLayout(true);
+
             model.Items.AddRange(new object[] {"Ringan - Qwen3.5 2B (2,7–3,1 GB)", "Sedang - Qwen3.5 4B (3,3–4,0 GB)", "Besar - Qwen3.5 9B (6,6–7,6 GB)"});
             model.SelectedIndex=1;
             var previous = Path.Combine(App,"selected-model.txt");

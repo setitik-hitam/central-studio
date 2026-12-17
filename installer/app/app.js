@@ -224,8 +224,10 @@ function updateMode() {
   picker.hidden = $('fast-model-label').hidden = !fast;
   picker.disabled = busy || fastModelList.length === 0;
   $('hybrid-label').hidden = !fast || !cloudConfigured;
-  $('hybrid').disabled = busy || !cloudConfigured;
-  $('hybrid').checked = cloudConfigured && Boolean(current ? current.hybrid : hybridDraft);
+  const forceLocal = Boolean(localContext || current?.localOnly);
+  $('hybrid').disabled = busy || !cloudConfigured || forceLocal;
+  $('hybrid').checked = !forceLocal && cloudConfigured && Boolean(current ? current.hybrid : hybridDraft);
+  $('hybrid').title = forceLocal ? 'Percakapan dengan konteks lokal tidak dikirim ke Hybrid.' : '';
   $('hybrid-note').hidden = !fast || !$('hybrid').checked;
   const availableSelection = fastModelList.includes(selected) ? selected : '';
   if (fast) picker.value = availableSelection;
@@ -423,10 +425,163 @@ async function track(chat, request) {
   }
 }
 
+
+
+let localContext = null;
+const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const cityPattern = /^[\p{L}][\p{L}\p{M} .’'-]{0,59}$/u;
+function contextTime(text) {
+  const [hours, minutes] = text.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+function withinPeriod(now, start, end) {
+  return start < end ? now >= start && now < end : now >= start || now < end;
+}
+function snapshotContext(now = new Date()) {
+  if (!localContext) return null;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const match = localContext.periods.find((period) => withinPeriod(minutes, period.start, period.end));
+  return {
+    city: localContext.city,
+    time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'),
+    date: new Intl.DateTimeFormat('sv-SE').format(now),
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    routine: match?.name || (localContext.periods.length ? 'di luar jadwal' : 'belum diatur'),
+  };
+}
+function showRoutine() {
+  const data = snapshotContext();
+  $('device-result').textContent = data
+    ? 'Jam lokal: ' + data.time + '. Jadwalmu: ' + data.routine + '.'
+    : 'Kamu belum mengisi jadwal. Buka Konteks lokal untuk mengaturnya; CS tidak menebak jam produktif atau istirahat.';
+}
+function saveContext() {
+  const city = $('context-city').value.trim();
+  const raw = [
+    ['jam produktif', $('work-start').value, $('work-end').value],
+    ['jam istirahat', $('rest-start').value, $('rest-end').value],
+  ];
+  const output = $('device-result');
+  if ((city && !cityPattern.test(city)) || raw.some(([, start, end]) =>
+    (start || end) && (!timePattern.test(start) || !timePattern.test(end) || start === end))) {
+    output.textContent = 'Isi nama kota tanpa angka. Untuk setiap jadwal, isi mulai dan selesai yang berbeda, atau kosongkan keduanya.';
+    return;
+  }
+  const periods = raw.filter(([, start]) => start).map(([name, start, end]) =>
+    ({ name, start: contextTime(start), end: contextTime(end) }));
+  if (periods.length === 2 && Array.from({length:1440}, (_, m) => m).some((m) =>
+    periods.every(({start, end}) => withinPeriod(m, start, end)))) {
+    output.textContent = 'Jam produktif dan istirahat bertumpuk. Pisahkan waktunya agar CS tidak salah membaca jadwal.';
+    return;
+  }
+  localContext = { city, periods };
+  output.textContent = 'Konteks lokal aktif di Mode Cepat selama jendela ini terbuka.';
+  updateMode();
+}
+$('context-save').addEventListener('click', saveContext);
+$('context-disable').addEventListener('click', () => {
+  localContext = null;
+  for (const id of ['context-city','work-start','work-end','rest-start','rest-end']) $(id).value = '';
+  $('device-result').textContent = 'Konteks lokal dimatikan.';
+  updateMode();
+});
+$('device-context').addEventListener('click', () => openDeviceInfo('context'));
+
+const deviceDialog = $('device-info');
+let locationRequest = 0;
+let clockTimer;
+function deviceKind(prompt) {
+  const q = prompt.toLowerCase().replace(/[?.!,]/g, '').replace(/\s+/g, ' ').trim();
+  if (/^(?:(?:cs )?(?:cek|lihat|tunjukkan|bacakan) (?:jam|tanggal|waktu)(?: (?:sekarang|lokal|saya|perangkat))?|(?:sekarang )?jam berapa(?: sekarang)?|(?:hari ini|sekarang) tanggal berapa|tanggal berapa(?: hari ini| sekarang)?|(?:zona waktu|waktu lokal)(?: saya| perangkat)?(?: apa)?|what time is it)$/.test(q)) return 'time';
+  if (/^(?:(?:cs )?(?:cek|lihat|tunjukkan|baca) (?:lokasi|koordinat)(?: (?:saya|aku|perangkat|sekarang|persis)){0,3}|(?:di mana|dimana) (?:saya|aku)(?: sekarang)?|(?:lokasi|koordinat) (?:saya|aku)(?: sekarang| di mana| dimana| apa| persis)?|where am i)$/.test(q)) return 'location';
+  if (/^(?:apa(?:kah)? )?(?:sekarang )?(?:sudah |lagi |sedang )?jam (?:produktif|istirahat)(?: saya| aku| belum| sekarang)?$/.test(q) ||
+      /^(?:cek|lihat) jadwal(?: saya| aku)?$/.test(q)) return 'routine';
+  return '';
+}
+function deviceTime() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const value = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeStyle: 'medium' }).format(new Date());
+  const minutes = -new Date().getTimezoneOffset();
+  const offset = (minutes < 0 ? '-' : '+') + String(Math.floor(Math.abs(minutes) / 60)).padStart(2, '0')
+    + ':' + String(Math.abs(minutes) % 60).padStart(2, '0');
+  $('device-result').textContent = value + '\n' + (zone ? zone + ' · ' : '') + 'UTC' + offset;
+}
+function openDeviceInfo(kind) {
+  ++locationRequest;
+  clearInterval(clockTimer);
+  const isTime = kind === 'time';
+  const isContext = kind === 'context';
+  const isRoutine = kind === 'routine';
+  $('context-controls').hidden = !isContext;
+  $('device-title').textContent = isTime ? 'Jam perangkat' : isContext ? 'Konteks lokal' : isRoutine ? 'Jadwal perangkat' : 'Lokasi saya';
+  $('device-explain').textContent = isContext
+    ? 'Konteks berlaku selama jendela ini terbuka. Chat yang memakainya tetap lokal dan tidak memakai Hybrid.'
+    : isRoutine ? 'Jadwal ini memakai waktu yang kamu isi, bukan ditebak dari lokasimu.' : isTime
+    ? 'Waktu ini mengikuti jam dan zona waktu yang diatur di perangkatmu.'
+    : 'Lokasi hanya dibaca saat kamu memilih Baca lokasi dan mengizinkan akses. Hasil ditampilkan di sini, tidak disimpan oleh CS atau dikirim ke model AI.';
+  $('device-locate').hidden = isTime || isContext || isRoutine;
+  $('device-locate').disabled = false;
+  $('device-result').textContent = '';
+  if (!deviceDialog.open) deviceDialog.showModal();
+  if (isTime) {
+    deviceTime();
+    clockTimer = setInterval(deviceTime, 1000);
+  } else if (isRoutine) showRoutine();
+}
+function requestLocation() {
+  const output = $('device-result');
+  if (!window.isSecureContext || !navigator.geolocation) {
+    output.textContent = 'Perangkat atau browser ini tidak menyediakan akses lokasi. CS tidak akan menebak lokasimu.';
+    return;
+  }
+  const token = ++locationRequest;
+  const button = $('device-locate');
+  const valid = () => token === locationRequest && deviceDialog.open;
+  button.disabled = true;
+  output.textContent = 'Mencari lokasi dari perangkat…';
+  const fail = (error) => {
+    if (!valid()) return;
+    output.textContent = error?.code === 1
+      ? 'Akses lokasi tidak diizinkan. Jika ingin mencoba lagi, periksa izin lokasi di Windows dan Microsoft Edge.'
+      : error?.code === 3
+        ? 'Perangkat belum mendapatkan lokasi sebelum batas waktu. Coba lagi di tempat dengan sinyal lebih baik.'
+        : 'Perangkat belum bisa menentukan lokasi. Periksa apakah layanan lokasi Windows aktif.';
+    button.disabled = false;
+  };
+  try {
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (!valid()) return;
+      const { latitude, longitude, accuracy } = coords;
+      if (![latitude, longitude, accuracy].every(Number.isFinite) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180 || accuracy <= 0) {
+        fail({ code: 2 });
+        return;
+      }
+      const precision = Math.max(0, Math.min(6, Math.ceil(Math.log10(111320 / accuracy))));
+      output.textContent = latitude.toFixed(precision) + ', ' + longitude.toFixed(precision)
+        + '\nPerkiraan akurasi: sekitar ' + (accuracy < 1000 ? Math.ceil(accuracy) + ' meter' : (Math.ceil(accuracy / 100) / 10) + ' km')
+        + '. Ini bukan jaminan lokasi persis.';
+      button.disabled = false;
+    }, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  } catch { fail({ code: 2 }); }
+}
+$('device-time').addEventListener('click', () => openDeviceInfo('time'));
+$('device-location').addEventListener('click', () => openDeviceInfo('location'));
+$('device-locate').addEventListener('click', requestLocation);
+deviceDialog.addEventListener('close', () => {
+  ++locationRequest;
+  clearInterval(clockTimer);
+  $('device-result').textContent = '';
+});
+
+
 function submit(event) {
   event.preventDefault();
   const prompt = $('prompt').value.trim();
-  if (!prompt || busy || serverBusy || !ready) return;
+  if (!prompt) return;
+  const kind = deviceKind(prompt);
+  if (kind) { openDeviceInfo(kind); return; }
+  if (busy || serverBusy || !ready) return;
   if (!current) {
     current = { title: prompt.replace(/\s+/g, ' ').slice(0, 52), mode: $('mode').value, sessionId: '', messages: [] };
     chats.unshift(current);
@@ -434,7 +589,9 @@ function submit(event) {
   const chat = current;
   const mode = chat.mode || 'work';
   const fastModel = mode === 'fast' ? $('fast-model').value : '';
-  const hybrid = mode === 'fast' && cloudConfigured && $('hybrid').checked;
+  const deviceContext = mode === 'fast' ? snapshotContext() : null;
+  if (deviceContext) chat.localOnly = true;
+  const hybrid = mode === 'fast' && !chat.localOnly && cloudConfigured && $('hybrid').checked;
   if (mode === 'fast') Object.assign(chat, { fastModel, hybrid });
   const history = chat.messages.filter((turn) => !turn.error).slice(-10)
     .map(({ role, text }) => ({ role, content: text.slice(-1000) }));
@@ -447,7 +604,7 @@ function submit(event) {
   track(chat, () => fetch('/api/chat', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ prompt, sessionId: chat.sessionId, jobId, mode, history, deep, fastModel, hybrid }),
+    body: JSON.stringify({ prompt, sessionId: chat.sessionId, jobId, mode, history, deep, fastModel, hybrid, ...(deviceContext ? { deviceContext } : {}) }),
   }));
 }
 
@@ -478,7 +635,7 @@ $('export-current').addEventListener('click', () => {
 $('prompt').addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    if (!busy && !serverBusy && ready) $('composer').requestSubmit();
+    if (deviceKind($('prompt').value) || (!busy && !serverBusy && ready)) $('composer').requestSubmit();
   }
 });
 $('new-chat').addEventListener('click', () => {

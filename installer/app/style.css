@@ -114,3 +114,16 @@ textarea::placeholder{color:#a9b4a6}
 .update-link { color: #bcf3b8; border: 1px solid currentColor; border-radius: .5rem; padding: .35rem .6rem; font-size: .8rem; text-decoration: none; }
 .app-version { color: inherit; font-size: .75rem; white-space: nowrap; opacity: .8; }
 #update-state { max-width: min(32vw, 30rem); white-space: normal; }
+
+.device-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.device-shortcuts button,.device-controls button{border:1px solid #53664c;border-radius:9px;background:#182218;color:#e8f0e3;padding:7px 11px}
+.device-dialog{border:1px solid #53664c;border-radius:15px;background:#202b1e;color:#e8f0e3;width:min(460px,calc(100% - 34px));padding:20px}
+.device-dialog::backdrop{background:#0009}
+.device-dialog h2{margin:0 0 8px;font-size:22px}
+.device-dialog p{line-height:1.5}
+#device-result{white-space:pre-line;overflow-wrap:anywhere;min-height:24px}
+.device-controls{display:flex;gap:8px;justify-content:flex-end}
+.device-controls button:disabled{opacity:.55}
+#context-controls fieldset{margin:10px 0;padding:8px;border:1px solid #53664c;border-radius:8px}
+#context-controls input{background:#182218;color:#e8f0e3;border:1px solid #53664c;border-radius:5px;padding:4px}
+.city-field{display:flex;gap:6px;align-items:center;flex-wrap:wrap}

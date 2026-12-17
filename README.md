@@ -19,6 +19,13 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
 
+## Apa yang baru di 1.0.29
+
+- Tombol Pasang mendapat ruang tetap dan teks privasi dipisah menjadi paragraf.
+
+- Konteks lokal opsional membantu Mode Cepat dengan kota dan jadwal yang kamu isi. Chat tersebut tidak memakai Hybrid.
+- Lihat jam dan zona waktu perangkat, atau minta lokasi dengan persetujuan pengguna. Koordinat ditampilkan sementara, tanpa disimpan di riwayat atau dikirim ke model AI. Ketelitian bergantung pada perangkat dan pengaturan lokasi.
+
 ## Apa yang baru di 1.0.28
 
 - Halaman depan menyapa dalam bahasa Aceh: Saleum aneuk Nanggroe (Salam anak negeri).

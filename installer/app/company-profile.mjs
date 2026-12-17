@@ -93,6 +93,7 @@ function findBranch(question) {
 }
 
 const capabilities = [
+ ['Jam dan lokasi perangkat', /\b(?:jam perangkat|lokasi perangkat|lokasi pengguna|koordinat saya|zona waktu)\b/, 'Buka Jam perangkat atau Lokasi saya di halaman depan. Jam mengikuti perangkat. Lokasi hanya diperiksa setelah kamu memilih Baca lokasi dan memberi izin; hasil ditampilkan dengan perkiraan akurasi, tanpa disimpan atau diteruskan ke model AI.'],
  ['Mode Cepat', /\b(?:mode cepat|draf|rangkum)\b/, 'Mode Cepat digunakan untuk bertanya, membuat draf, dan meringkas teks; tidak menjalankan alat file atau terminal.'],
  ['Mode Kerja', /\b(?:mode kerja|hermes|file|folder|terminal|dokumen|skill|memori|analisis mendalam)\b/, 'Mode Kerja memakai Hermes Agent untuk membantu tugas file, terminal, memori lokal, dan skill sesuai izin dan konfigurasi. Opsi Analisis mendalam tersedia di mode ini. Tidak ada editor Word khusus.'],
  ['Model lokal', /\b(?:ollama|ganti model|pilih model|model lokal)\b/, 'Di Mode Cepat pilih Otomatis atau model chat lokal yang sudah terpasang lewat Ollama. Installer menawarkan Qwen3.5 2B, 4B, atau 9B. Mode Kerja memakai model yang dikonfigurasi saat pemasangan.'],
