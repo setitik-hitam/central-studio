@@ -19,6 +19,10 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
 
+## Apa yang baru di 1.0.30
+
+- Halaman depan berganti sapaan dengan efek ketik. Sapaan Aceh tetap kembali dan animasi bisa dijeda atau dinonaktifkan lewat pengaturan kurangi gerak.
+
 ## Apa yang baru di 1.0.29
 
 - Tombol Pasang mendapat ruang tetap dan teks privasi dipisah menjadi paragraf.

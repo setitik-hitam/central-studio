@@ -115,6 +115,8 @@ textarea::placeholder{color:#a9b4a6}
 .app-version { color: inherit; font-size: .75rem; white-space: nowrap; opacity: .8; }
 #update-state { max-width: min(32vw, 30rem); white-space: normal; }
 
+.welcome-headline{min-height:2.05em}
+.greeting-toggle{margin-top:9px;padding:3px 0;color:#d5dfce;background:none;border:0;text-decoration:underline;font-size:11px;cursor:pointer}
 .device-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .device-shortcuts button,.device-controls button{border:1px solid #53664c;border-radius:9px;background:#182218;color:#e8f0e3;padding:7px 11px}
 .device-dialog{border:1px solid #53664c;border-radius:15px;background:#202b1e;color:#e8f0e3;width:min(460px,calc(100% - 34px));padding:20px}

@@ -608,6 +608,74 @@ function submit(event) {
   }));
 }
 
+
+function startWelcomeGreeting({ banner, headline, toggle, motion, visible, schedule, cancel, now }) {
+  const aceh = 'Saleum aneuk Nanggroe';
+  const hourGreeting = () => {
+    const hour = now().getHours();
+    return hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
+  };
+  const lines = [() => aceh, hourGreeting, () => 'Ada yang bisa kubantu?', () => aceh,
+    () => 'Butuh solusi komputer?', () => 'Mau mulai dari mana?'];
+  let timer = null, line = 0, paused = false;
+  const stop = () => {
+    if (timer !== null) cancel(timer);
+    timer = null;
+  };
+  const setLine = (text, isAceh) => {
+    headline.textContent = text;
+    headline.lang = isAceh ? 'ace' : 'id';
+    headline.title = isAceh ? 'Salam anak negeri' : '';
+  };
+  const canRun = () => !paused && !motion.matches && !banner.hidden && visible();
+  const queue = (fn, ms) => {
+    timer = schedule(() => {
+      timer = null;
+      if (canRun()) fn();
+    }, ms);
+  };
+  function typeNext() {
+    line = (line + 1) % lines.length;
+    const text = lines[line]();
+    const chars = Array.from(text);
+    let length = 0;
+    function tick() {
+      setLine(chars.slice(0, ++length).join(''), text === aceh);
+      if (length < chars.length) queue(tick, 58);
+      else queue(typeNext, text === aceh ? 6500 : 5000);
+    }
+    tick();
+  }
+  function refresh() {
+    stop();
+    toggle.hidden = motion.matches;
+    toggle.textContent = paused ? 'Lanjutkan animasi sapaan' : 'Jeda animasi sapaan';
+    if (!visible() || banner.hidden) return;
+    if (motion.matches || !paused) {
+      line = 0;
+      setLine(aceh, true);
+    }
+    if (canRun()) queue(typeNext, 6500);
+  }
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    if (paused) { const fullText = lines[line](); setLine(fullText, fullText === aceh); }
+    refresh();
+  });
+  motion.addEventListener('change', refresh);
+  refresh();
+  return refresh;
+}
+
+const refreshWelcomeGreeting = startWelcomeGreeting({
+  banner: $('welcome'), headline: $('welcome-greeting'), toggle: $('greeting-toggle'),
+  motion: window.matchMedia('(prefers-reduced-motion: reduce)'),
+  visible: () => document.visibilityState === 'visible',
+  schedule: (fn, ms) => setTimeout(fn, ms), cancel: (id) => clearTimeout(id), now: () => new Date(),
+});
+document.addEventListener('visibilitychange', refreshWelcomeGreeting);
+new MutationObserver(refreshWelcomeGreeting).observe($('welcome'), { attributes: true, attributeFilter: ['hidden'] });
+
 $('composer').addEventListener('submit', submit);
 $('stop').addEventListener('click', stopCurrentJob);
 $('mode').addEventListener('change', updateMode);
