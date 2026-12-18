@@ -99,6 +99,11 @@ function addMessage(message) {
   if (message.role === 'user' || message.error) body.textContent = message.text;
   else displayText(body, message.text);
   card.append(element('div', 'message-title', label), body);
+  const t = message.timing;
+  if (message.role === 'assistant' && t && Number.isFinite(t.firstMs) && Number.isFinite(t.totalMs)) {
+    const seconds = (ms) => (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+    card.append(element('small', 'response-timing', 'Teks pertama ' + seconds(t.firstMs) + ' dtk · selesai ' + seconds(t.totalMs) + ' dtk'));
+  }
   $('messages').append(card);
   return { card, body };
 }
@@ -213,12 +218,16 @@ function render() {
   $('new-chat').disabled = busy;
   $('export-current').hidden = !current?.messages.length;
   $('export-current').disabled = busy;
+  $('retry-message').hidden = busy || !current?.messages.at(-1)?.error;
   $('send').disabled = busy || serverBusy || !ready;
   scrollToLatest();
 }
 
 function updateMode() {
   const fast = $('mode').value === 'fast';
+  for (const suggestion of document.querySelectorAll('.suggestion[data-mode]')) {
+    suggestion.hidden = suggestion.dataset.mode !== $('mode').value;
+  }
   const picker = $('fast-model');
   const selected = current ? (current.fastModel || '') : fastDraftModel;
   picker.hidden = $('fast-model-label').hidden = !fast;
@@ -233,6 +242,9 @@ function updateMode() {
   if (fast) picker.value = availableSelection;
   const model = fast ? (availableSelection || models.fast) : models.work;
   if (model) $('model-name').textContent = model.replace(/^qwen3\.5(?:-hermes|-central)?:(\d+)b$/, 'Qwen3.5 $1B');
+  $('active-model').hidden = !model;
+  $('active-model').textContent = model ? ($('hybrid').checked ? 'Cadangan: ' : 'Model: ') + $('model-name').textContent : '';
+  $('active-model').title = model || '';
   $('mode').disabled = busy || Boolean(current?.messages.length);
   $('deep-label').hidden = fast;
   $('deep').disabled = busy;
@@ -298,6 +310,9 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phases = {
   starting: 'Menyiapkan sesi…',
   processing: 'Memproses konteks dan menunggu model…',
+  checkingModel: 'Memeriksa model lokal…',
+  preparingModel: 'Model belum aktif saat dicek. Menyiapkan jawaban…',
+  waitingModel: 'Menunggu teks pertama dari model…',
   cloud: 'Mencoba Cloud Central…',
   writingCloud: 'Cloud Central sedang menjawab…',
   fallback: 'Cloud tidak terjangkau. Beralih ke model lokal…',
@@ -342,6 +357,7 @@ async function track(chat, request) {
   body.append(progress, hint, preview);
   let startedAt = chat.pending.startedAt;
   let lastText = '';
+  let consecutiveUnavailable = 0;
   const tick = () => {
     const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
     elapsed.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
@@ -371,9 +387,11 @@ async function track(chat, request) {
       const response = await fetch('/api/chat/' + chat.pending.id, { headers, signal: AbortSignal.timeout(5000) }).catch(() => null);
       if (!response || response.status >= 500) {
         phase.textContent = 'Menyambungkan kembali…';
+        if (++consecutiveUnavailable >= 8) hint.textContent = 'Server lokal belum merespons. Central masih mencoba memulihkan koneksi.';
         await delay(2000);
         continue;
       }
+      consecutiveUnavailable = 0;
       const job = await response.json();
       if (!response.ok) {
         if (response.status === 404 && unavailable++ < 2) {
@@ -395,11 +413,15 @@ async function track(chat, request) {
           : result.error || result.text || job.text || 'Central selesai tanpa jawaban teks.';
         const route = result.partial ? '\n\n_Koneksi cloud terputus; jawaban ini belum lengkap._'
           : result.fallback ? '\n\n_Dijawab oleh model lokal karena cloud tidak terjangkau._' : '';
-        chat.messages.push({ role: 'assistant', text: answer + route, error: Boolean(result.error || result.cancelled || result.partial) });
+        chat.messages.push({ role: 'assistant', text: answer + route, timing: result.timing, error: Boolean(result.error || result.cancelled || result.partial) });
         break;
       }
       const nextPhase = job.stopping ? 'Menghentikan tugas…'
         : job.phase === 'tool' ? 'Menjalankan alat: ' + job.tool : (phases[job.phase] || phases.processing);
+      if (job.model) {
+        $('active-model').hidden = false;
+        $('active-model').textContent = 'Model: ' + job.model;
+      }
       if (phase.textContent !== nextPhase) phase.textContent = nextPhase;
       hint.hidden = Boolean(job.text) || job.phase === 'tool';
       if (job.text !== lastText) {
@@ -507,6 +529,7 @@ function deviceTime() {
   $('device-result').textContent = value + '\n' + (zone ? zone + ' · ' : '') + 'UTC' + offset;
 }
 function openDeviceInfo(kind) {
+  $('device-menu').open = false;
   ++locationRequest;
   clearInterval(clockTimer);
   const isTime = kind === 'time';
@@ -685,6 +708,7 @@ $('fast-model').addEventListener('change', () => {
     save();
   } else fastDraftModel = $('fast-model').value;
   updateMode();
+  $('model-settings').open = false;
 });
 $('hybrid').addEventListener('change', () => {
   if (current) {
@@ -692,6 +716,11 @@ $('hybrid').addEventListener('change', () => {
     save();
   } else hybridDraft = $('hybrid').checked;
   updateMode();
+});
+$('retry-message').addEventListener('click', () => {
+  if (busy || !current?.messages.at(-1)?.error || $('prompt').value.trim()) return;
+  const latest = current.messages.findLast((turn) => turn.role === 'user');
+  if (latest) { $('prompt').value = latest.text; $('prompt').focus(); }
 });
 $('history-search').addEventListener('input', () => {
   optionsChat = null;

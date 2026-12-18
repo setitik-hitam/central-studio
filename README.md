@@ -19,6 +19,15 @@ Saat tugas sedang berjalan, klik **Hentikan** untuk membatalkan permintaan. Dala
 
 Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. Profil browser, riwayat, data Hermes, model, dan dependensi tetap tersimpan.
 
+## Apa yang baru di 1.0.31
+
+Ini pembaruan aplikasi, bukan installer baru. Jika memasang untuk pertama kali, gunakan installer 1.0.30, lalu pilih tombol pembaruan di Central Studio dan mulai ulang aplikasi saat diminta.
+
+- Jam perangkat, lokasi, kota, dan jadwal dapat dibuka lewat menu **Konteks**.
+- Pemilihan model lokal, Analisis mendalam, dan Hybrid dikelompokkan di **Pengaturan model**. Saran pada halaman depan mengikuti mode Cepat atau Kerja.
+- Mode Cepat lokal menampilkan waktu ke teks pertama dan waktu hingga jawaban selesai. Setelah gagal, pengguna bisa mengisi kembali draf pesan untuk mencoba ulang.
+- Riwayat dan model yang sudah ada tidak perlu diunduh ulang. Rilis ini tidak menyertakan Mode Voice atau Rust Preview.
+
 ## Apa yang baru di 1.0.30
 
 - Halaman depan berganti sapaan dengan efek ketik. Sapaan Aceh tetap kembali dan animasi bisa dijeda atau dinonaktifkan lewat pengaturan kurangi gerak.

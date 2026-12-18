@@ -272,6 +272,19 @@ async function fastReply(job, prompt, history, signal, requestedModel, hybrid, d
     const model = requestedModel || quickModel(names);
     const inputBytes = messages.reduce((size, message) => size + Buffer.byteLength(message.content, 'utf8'), 0);
     const context = [8192, 16384, 32768, 65536].find((size) => inputBytes + 2048 <= size) || 65536;
+    job.model = model;
+    job.phase = 'checkingModel';
+    let active;
+    try {
+      const info = await fetch('http://127.0.0.1:11434/api/ps', {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(800)]),
+      });
+      if (info.ok) {
+        const { models } = await info.json();
+        if (Array.isArray(models)) active = models.some((entry) => entry?.name === model || entry?.model === model);
+      }
+    } catch { /* Older Ollama and slow machines can omit live model state. */ }
+    job.phase = active === false ? 'preparingModel' : 'waitingModel';
     const response = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -290,13 +303,14 @@ async function fastReply(job, prompt, history, signal, requestedModel, hybrid, d
       const item = JSON.parse(line);
       if (item.error) throw new Error(item.error);
       if (item.message?.content) {
+        if (!job.text.trim() && item.message.content.trim() && !job.firstTextAt) job.firstTextAt = Date.now();
         job.phase = 'writing';
         job.text += item.message.content;
       }
       complete ||= item.done === true;
     }
     if (!complete) throw new Error('Sambungan ke model lokal terputus sebelum jawaban selesai.');
-    job.result = { text: job.text, route: 'local', fallback: hybrid && Boolean(cloudGateway) };
+    job.result = { text: job.text, route: 'local', fallback: hybrid && Boolean(cloudGateway), ...(job.firstTextAt ? { timing: { firstMs: job.firstTextAt - job.startedAt, totalMs: Date.now() - job.startedAt } } : {}) };
   } catch (error) {
     job.result = signal.aborted
       ? { cancelled: true, text: job.text }

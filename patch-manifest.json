@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "version": "1.0.30",
+  "version": "1.0.31",
   "generation": "20c3b89abcf6544748e865c1a8f507295447e5c9df96775640725ca13abdb7de",
   "files": {
-    "app.js": "0013f34a56d907e5c346fbd5926f35b635d89fd75b10742ce487864b417e5e4e",
+    "app.js": "7ae65dbe0ec5fa0cf00dc4e49bdc9751f574ecf62bc1a3decda846617f02296c",
     "company-profile.mjs": "2026a1a45ad3ab771f95a37cd9c7331350083802fcee474974deadc810f7e8c0",
     "hermes-control.mjs": "e457ae19b7c644247dd906341b2788ab45de22752c38f206e049d214bac07686",
-    "index.html": "51d3a5acb4900f95c462b1c73945f75ebd933edbadb67c7436308e4f9ead2274",
+    "index.html": "a93e4aed04b68616f1bdd3dafdeb5cff93bb9f1d52fb98f9285081066e5a0cd1",
     "patch-update.mjs": "eb206b9c7361a9a75285303082c766aba4e23864d19d0874a611245aaac7a552",
-    "server.mjs": "b956783621e30516895dba245111104153f05778d5943c34fc1ff4370cb70a7a",
-    "style.css": "d0b4a459806a2cb203c8fd0c7727439c0e0f18388d60129367fc37eb13699b19",
+    "server.mjs": "60e186ac651f895ee90a2d0c1350e96a708950f81f4da187f6a1abc0c4817914",
+    "style.css": "c0546e3790e0588cc0f6dd20c8a98758de291ba6b6a772a772a0a1cf3f99abf1",
     "updater.mjs": "a1fd344768f04c1d6f05f78cc8e4349f5ed6f8759a8a6d44da8aa35742aabbcb"
   }
 }
