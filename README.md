@@ -4,7 +4,7 @@ Central Studio adalah asisten AI gratis untuk Windows yang dikembangkan oleh tim
 
 ## Pasang di Windows
 
-1. Unduh [Central-Studio-Setup.exe](https://github.com/setitik-hitam/central-studio/raw/refs/heads/main/Central-Studio-Setup.exe).
+1. Unduh [Central-Studio-Setup.exe](https://github.com/setitik-hitam/central-studio/releases/download/v1.0.31-installer.1/Central-Studio-Setup.exe).
 2. Buka installer, baca kebijakan privasi dan disclaimer AI, lalu beri persetujuan.
 3. Pilih model Qwen3.5 **2B** (2,7–3,1 GB), **4B** (3,3–4,0 GB), atau **9B** (6,6–7,6 GB). Installer memakai kembali model yang sudah tersedia.
 4. Setelah selesai, buka **Central Studio** dari menu Start.
@@ -21,7 +21,7 @@ Buka **Settings → Apps → Installed apps → Central Studio → Uninstall**. 
 
 ## Apa yang baru di 1.0.31
 
-Ini pembaruan aplikasi, bukan installer baru. Jika memasang untuk pertama kali, gunakan installer 1.0.30, lalu pilih tombol pembaruan di Central Studio dan mulai ulang aplikasi saat diminta.
+Untuk pemasangan pertama, gunakan installer lengkap 1.0.31 revisi 1 dari tautan di atas. Revisi ini memperbaiki kegagalan ketika progres unduhan model melewati batas hitungan byte. Pengguna yang sudah menjalankan 1.0.31 tidak perlu memasang ulang.
 
 - Jam perangkat, lokasi, kota, dan jadwal dapat dibuka lewat menu **Konteks**.
 - Pemilihan model lokal, Analisis mendalam, dan Hybrid dikelompokkan di **Pengaturan model**. Saran pada halaman depan mengikuti mode Cepat atau Kerja.
