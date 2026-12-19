@@ -45,7 +45,7 @@ jobs:
           readme.write_text(body,encoding='utf-8')
           PY
           git add Central-Studio-Setup.exe README.md installer/setup.ps1 installer/bootstrap-free/Bootstrap.cs installer/bootstrap-free/Bootstrap.manifest
-          git diff --cached --check
+          git -c core.whitespace=cr-at-eol diff --cached --check
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Refresh stable installer for first-time users'
