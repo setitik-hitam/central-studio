@@ -1,0 +1,52 @@
+name: Sync published installer to the established download URL
+on:
+  push:
+    branches: [fix/refresh-installer-download]
+permissions:
+  contents: write
+jobs:
+  sync-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify published asset and refresh main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v1.0.31-installer.1
+          parent=c170e34f96de657162b4160143de9d8f257e6c26
+          git fetch origin main --tags
+          test "$(git rev-parse origin/main)" = "$parent"
+          stage="$(mktemp -d)"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p Central-Studio-Setup.exe -p SHA256SUMS.txt --dir "$stage"
+          (cd "$stage"; tr -d '\r' < SHA256SUMS.txt | sha256sum -c -)
+          git show "$tag:installer/setup.ps1" > "$stage/setup.ps1"
+          git switch --detach origin/main
+          cp "$stage/Central-Studio-Setup.exe" Central-Studio-Setup.exe
+          cp "$stage/setup.ps1" installer/setup.ps1
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['Bootstrap.cs','Bootstrap.manifest']:
+              path=Path('installer/bootstrap-free') / name
+              src=path.read_bytes()
+              path.write_bytes(src.replace(b'1.0.30.0',b'1.0.31.1').replace(b'1.0.30',b'1.0.31'))
+          readme=Path('README.md')
+          body=readme.read_text(encoding='utf-8')
+          old='https://github.com/setitik-hitam/central-studio/raw/refs/heads/main/Central-Studio-Setup.exe'
+          old_note='Ini pembaruan aplikasi, bukan installer baru. Jika memasang untuk pertama kali, gunakan installer 1.0.30, lalu pilih tombol pembaruan di Central Studio dan mulai ulang aplikasi saat diminta.'
+          assert body.count(old)==1 and body.count(old_note)==1
+          body=body.replace(old,'https://github.com/setitik-hitam/central-studio/releases/download/v1.0.31-installer.1/Central-Studio-Setup.exe')
+          body=body.replace(old_note,'Untuk pemasangan pertama, gunakan installer lengkap 1.0.31 revisi 1 dari tautan di atas. Revisi ini memperbaiki kegagalan ketika progres unduhan model melewati batas hitungan byte. Pengguna yang sudah menjalankan 1.0.31 tidak perlu memasang ulang.')
+          readme.write_text(body,encoding='utf-8')
+          PY
+          git add Central-Studio-Setup.exe README.md installer/setup.ps1 installer/bootstrap-free/Bootstrap.cs installer/bootstrap-free/Bootstrap.manifest
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh stable installer for first-time users'
+          git push origin HEAD:refs/heads/main
