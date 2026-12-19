@@ -29,10 +29,22 @@ function Show-SetupStatus([string]$Message, [int]$Percent = -1) {
 }
 
 function Get-ModelPullProgress($Event, [string]$Model) {
-    if ($Event.total -gt 0 -and $Event.status -like 'pulling *') {
-        $total = [double]$Event.total
-        $completed = [Math]::Max(0, [Math]::Min($total, [double]$Event.completed))
-        $percent = [int][Math]::Floor(100 * $completed / $total)
+    $total = [double]0
+    $completed = [double]0
+    if ($Event.status -like 'pulling *') {
+        try {
+            $total = [double]$Event.total
+            $completed = [double]$Event.completed
+        } catch {
+            # Invalid progress metadata is not a model download failure.
+            $total = [double]0
+        }
+    }
+    if ($total -gt 0 -and ![double]::IsInfinity($total) -and
+        ![double]::IsNaN($completed) -and ![double]::IsInfinity($completed)) {
+        if ($completed -lt 0) { $completed = [double]0 }
+        elseif ($completed -gt $total) { $completed = $total }
+        $percent = [int][Math]::Floor(100 * ($completed / $total))
         $part = if ($Event.digest -match '^sha256:([a-f0-9]{8})') { " $($Matches[1])" } else { '' }
         $detail = if ($total -ge 1MB) {
             '{0:0.0}/{1:0.0} MiB' -f ($completed / 1MB), ($total / 1MB)
