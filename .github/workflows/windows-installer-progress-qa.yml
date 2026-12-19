@@ -3,7 +3,7 @@ on:
   push:
     branches: [fix/installer-download-progress]
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows-installer:
     runs-on: windows-2022
@@ -87,6 +87,7 @@ jobs:
           (Get-Content -LiteralPath 'installer/bootstrap-free/Bootstrap.manifest' -Raw -Encoding UTF8).Replace('1.0.30.0','1.0.31.1') | Set-Content -LiteralPath $manifest -Encoding UTF8
           powershell.exe -NoProfile -NonInteractive -File (Join-Path $payload 'setup.ps1') -VerifyOnly
           if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
+          Add-Type -AssemblyName System.IO.Compression
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $payloadArchive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
           try {
@@ -113,6 +114,87 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Extracted installer payload failed verification' }
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Central-Studio-Setup.exe" | Set-Content -Encoding ASCII (Join-Path $out 'SHA256SUMS.txt')
+      - name: Test first-time model setup with a simulated Ollama stream
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $fixture = Join-Path $pwd 'dist\fresh-machine'
+          $extract = Join-Path $pwd 'dist\extracted-by-installer'
+          $env:LOCALAPPDATA = Join-Path $fixture 'Local'
+          $env:ProgramFiles = Join-Path $fixture 'ProgramFiles'
+          [Environment]::SetEnvironmentVariable('ProgramFiles(x86)', (Join-Path $fixture 'ProgramFiles86'), 'Process')
+          $ollama = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+          foreach ($path in @((Join-Path $env:ProgramFiles 'nodejs\node.exe'), (Join-Path $env:LOCALAPPDATA 'hermes\bin\hermes.exe'), (Join-Path ([Environment]::GetEnvironmentVariable('ProgramFiles(x86)')) 'Microsoft\Edge\Application\msedge.exe'))) {
+            New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
+            New-Item -ItemType File -Path $path -Force | Out-Null
+          }
+          New-Item -ItemType Directory -Path (Split-Path -Parent $ollama) -Force | Out-Null
+          $stub = Join-Path $fixture 'OllamaStub.cs'
+          @'
+          using System;
+          using System.IO;
+          public class Stub {
+            public static int Main(string[] args) {
+              if (args.Length != 4 || args[0] != "create" || args[1] != "qwen3.5-central:4b" || args[2] != "-f" || !File.Exists(args[3])) return 1;
+              return File.ReadAllText(args[3]).Contains("FROM qwen3.5:4b") ? 0 : 2;
+            }
+          }
+          '@ | Set-Content -Encoding UTF8 $stub
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:exe "/out:$ollama" $stub
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot compile test fixture' }
+          $mock = Join-Path $fixture 'ollama-fixture.py'
+          @'
+          import json
+          from http.server import BaseHTTPRequestHandler, HTTPServer
+          class Handler(BaseHTTPRequestHandler):
+              def send_json(self, body, type='application/json'):
+                  self.send_response(200)
+                  self.send_header('Content-Type',type)
+                  self.send_header('Content-Length',str(len(body)))
+                  self.end_headers()
+                  self.wfile.write(body)
+              def do_GET(self):
+                  if self.path == '/api/version':
+                      self.send_json(b'{"version":"fixture"}')
+                  elif self.path == '/api/tags':
+                      self.send_json(b'{"models":[]}')
+                  else:
+                      self.send_error(404)
+              def do_POST(self):
+                  if self.path != '/api/pull':
+                      self.send_error(404)
+                      return
+                  request = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  if request != {'model':'qwen3.5:4b','stream':True}:
+                      self.send_error(400)
+                      return
+                  events = [{'status':'pulling manifest'},
+                            {'status':'pulling deadbeef','digest':'sha256:deadbeef12345678','total':5000000000,'completed':3000000000},
+                            {'status':'pulling deadbeef','digest':'sha256:deadbeef12345678','total':5000000000,'completed':5000000000},
+                            {'status':'verifying sha256 digest'}, {'status':'writing manifest'}, {'status':'success'}]
+                  self.send_json(('\n'.join(map(json.dumps,events))+'\n').encode(), 'application/x-ndjson')
+          HTTPServer(('127.0.0.1',11434),Handler).serve_forever()
+          '@ | Set-Content -Encoding ASCII $mock
+          $proc = Start-Process -FilePath python.exe -ArgumentList ('"' + $mock + '"') -PassThru
+          try {
+            $ready = $false
+            for ($i=0; $i -lt 20 -and !$ready; $i++) {
+              try { $ready = (Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/version' -TimeoutSec 1).version -eq 'fixture' }
+              catch { Start-Sleep -Milliseconds 250 }
+            }
+            if (!$ready) { throw 'Ollama fixture did not start' }
+            $out = & powershell.exe -NoProfile -NonInteractive -File (Join-Path $extract 'setup.ps1') -ModelSize 4b
+            $code = $LASTEXITCODE
+            $out | Write-Output
+            if ($code -ne 0) { throw 'Fresh model setup failed' }
+            if (($out -join [Environment]::NewLine) -notmatch 'CENTRAL_PROGRESS: 60\|') { throw 'Missing simulated 60% progress' }
+            if (($out -join [Environment]::NewLine) -notmatch 'CENTRAL_PROGRESS: 100\|') { throw 'Missing simulated 100% progress' }
+            if ((Get-Content -LiteralPath (Join-Path $extract 'selected-model.txt')) -ne 'qwen3.5-central:4b') { throw 'Local model selection not saved' }
+            if (Test-Path -LiteralPath (Join-Path $extract 'pending-model.txt')) { throw 'Model incorrectly marked pending' }
+          } finally {
+            if (!$proc.HasExited) { Stop-Process -Id $proc.Id }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Central-Studio-Windows-Installer-QA
@@ -120,3 +202,11 @@ jobs:
             dist/Central-Studio-Setup.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
+      - name: Publish fixed full installer
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = 'Installer lengkap untuk pengguna baru. Memperbaiki gagal pemasangan saat progres unduhan model melewati batas hitungan byte. Aplikasi tetap Central Studio 1.0.31. Pengguna yang sudah memakai 1.0.31 tidak perlu memasang ulang.'
+          gh release create v1.0.31-installer.1 dist/Central-Studio-Setup.exe dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'Central Studio 1.0.31 - Perbaikan Installer' --notes $notes --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release was not published' }
