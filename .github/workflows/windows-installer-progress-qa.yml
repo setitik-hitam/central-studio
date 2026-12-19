@@ -109,7 +109,8 @@ jobs:
           $extract = Join-Path $out 'extracted-by-installer'
           New-Item -ItemType Directory -Path $extract | Out-Null
           $extractMethod = $assembly.GetType('Bootstrap', $true).GetMethod('Extract', [Reflection.BindingFlags]'NonPublic,Static')
-          [void]$extractMethod.Invoke($null, @($extract))
+          $extractDelegate = [Delegate]::CreateDelegate([Action[string]], $extractMethod)
+          $extractDelegate.Invoke([string]$extract)
           powershell.exe -NoProfile -NonInteractive -File (Join-Path $extract 'setup.ps1') -VerifyOnly
           if ($LASTEXITCODE -ne 0) { throw 'Extracted installer payload failed verification' }
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
