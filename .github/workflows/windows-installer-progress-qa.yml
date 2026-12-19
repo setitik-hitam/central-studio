@@ -1,0 +1,114 @@
+name: Windows installer progress QA
+on:
+  push:
+    branches: [fix/installer-download-progress]
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Reproduce old error and test fixed PowerShell
+        shell: powershell
+        run: |
+          @'
+          param([switch]$ReproduceOriginal)
+          $ErrorActionPreference = 'Stop'
+          $file = if ($ReproduceOriginal) { 'setup.original.ps1' } else { 'setup.ps1' }
+          $tokens = $null
+          $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $file), [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { throw ($errors -join '; ') }
+          $fn = $ast.Find({param($node)
+              $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-ModelPullProgress'
+          }, $true)
+          if (!$fn) { throw 'Get-ModelPullProgress is missing' }
+          . ([scriptblock]::Create($fn.Extent.Text))
+          
+          $cases = @(
+              @('large partial', '{"status":"pulling abc","digest":"sha256:abcdef123456","total":5000000000,"completed":3000000000}', 60, 'abcdef12'),
+              @('past Int32 max', '{"status":"pulling abc","total":4294967296,"completed":2147483648}', 50, 'MiB'),
+              @('large complete', '{"status":"pulling abc","total":6500000000,"completed":6500000000}', 100, 'MiB'),
+              @('normal small', '{"status":"pulling abc","total":100,"completed":30}', 30, '30/100 byte'),
+              @('above total', '{"status":"pulling abc","total":5000000000,"completed":6000000000}', 100, 'MiB'),
+              @('negative', '{"status":"pulling abc","total":100,"completed":-3}', 0, '0/100 byte'),
+              @('no bytes yet', '{"status":"pulling abc","total":100}', 0, '0/100 byte'),
+              @('unknown total', '{"status":"pulling abc","completed":100}', -1, 'Menyiapkan'),
+              @('zero total', '{"status":"pulling abc","total":0,"completed":100}', -1, 'Menyiapkan'),
+              @('bad total', '{"status":"pulling abc","total":"invalid","completed":100}', -1, 'Menyiapkan'),
+              @('bad completed', '{"status":"pulling abc","total":100,"completed":"invalid"}', -1, 'Menyiapkan'),
+              @('manifest', '{"status":"pulling manifest"}', -1, 'Mengambil daftar'),
+              @('verify', '{"status":"verifying sha256 digest"}', -1, 'Memverifikasi')
+          )
+          if ($ReproduceOriginal) {
+              try {
+                  Get-ModelPullProgress (ConvertFrom-Json $cases[0][1]) 'qwen3.5:4b' | Out-Null
+              } catch {
+                  if ($_.FullyQualifiedErrorId -notlike '*MethodArgumentConversionInvalidCastArgument*') { throw }
+                  Write-Output "Reproduced: $($_.FullyQualifiedErrorId)"
+                  exit 0
+              }
+              throw 'This PowerShell runtime did not reproduce the screenshot error'
+          }
+          foreach ($case in $cases) {
+              $got = Get-ModelPullProgress (ConvertFrom-Json $case[1]) 'qwen3.5:4b'
+              if ($got.Percent -ne $case[2] -or !$got.Message.Contains([string]$case[3])) {
+                  throw "$($case[0]): expected $($case[2]) and $($case[3]); got $($got.Percent) $($got.Message)"
+              }
+              Write-Output "PASS $($case[0])"
+          }
+          '@ | Set-Content -Encoding UTF8 installer/test-progress.ps1
+          git show 'b41e73047488bbfd5a2753b5cc11aee58699a12c:installer/setup.ps1' 2>$null | Set-Content -Encoding UTF8 installer/setup.original.ps1
+          if ($LASTEXITCODE -ne 0) {
+            git fetch origin b41e73047488bbfd5a2753b5cc11aee58699a12c
+            git show 'b41e73047488bbfd5a2753b5cc11aee58699a12c:installer/setup.ps1' | Set-Content -Encoding UTF8 installer/setup.original.ps1
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract baseline' }
+          powershell.exe -NoProfile -NonInteractive -File installer/test-progress.ps1 -ReproduceOriginal
+          if ($LASTEXITCODE -ne 0) { throw 'Could not reproduce baseline' }
+          powershell.exe -NoProfile -NonInteractive -File installer/test-progress.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Progress tests failed' }
+      - name: Build full installer for the stable app
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $pwd 'dist'
+          $payload = Join-Path $out 'payload'
+          New-Item -ItemType Directory -Path (Join-Path $payload 'app') -Force | Out-Null
+          $app = @('app.js','Buka Central Studio.vbs','Central.ico','CentralTaskbar.exe','company-profile.mjs','desktop.mjs','hermes-control.mjs','index.html','patch-update.mjs','server.mjs','style.css','updater.mjs')
+          foreach ($name in $app) { Copy-Item -LiteralPath (Join-Path installer/app $name) -Destination (Join-Path $payload 'app') }
+          foreach ($name in @('stop-server.ps1','privacy-id.txt','setup.ps1','config.yaml','SOUL.md','Modelfile')) { Copy-Item -LiteralPath (Join-Path installer $name) -Destination $payload }
+          Copy-Item -LiteralPath version.json,patch-manifest.json -Destination $payload
+          $source = Join-Path $out 'Bootstrap.cs'
+          $manifest = Join-Path $out 'Bootstrap.manifest'
+          $exe = Join-Path $out 'Central-Studio-Setup.exe'
+          $zip = Join-Path $out 'Payload.zip'
+          (Get-Content -LiteralPath 'installer/bootstrap-free/Bootstrap.cs' -Raw -Encoding UTF8).Replace('1.0.30.0','1.0.31.1').Replace('1.0.30','1.0.31') | Set-Content -LiteralPath $source -Encoding UTF8
+          (Get-Content -LiteralPath 'installer/bootstrap-free/Bootstrap.manifest' -Raw -Encoding UTF8).Replace('1.0.30.0','1.0.31.1') | Set-Content -LiteralPath $manifest -Encoding UTF8
+          powershell.exe -NoProfile -NonInteractive -File (Join-Path $payload 'setup.ps1') -VerifyOnly
+          if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip)
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/win32manifest:$manifest" "/win32icon:$payload\app\Central.ico" "/resource:$zip,CentralStudioPayload" "/out:$exe" $source
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installer build failed' }
+          $assembly = [Reflection.Assembly]::LoadFile($exe)
+          $stream = $assembly.GetManifestResourceStream('CentralStudioPayload')
+          if (!$stream) { throw 'Installer is missing embedded payload' }
+          try {
+            $archive = New-Object IO.Compression.ZipArchive($stream)
+            try { if ($archive.Entries.Count -ne 20) { throw 'Unexpected payload file count' } } finally { $archive.Dispose() }
+          } finally { $stream.Dispose() }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Central-Studio-Setup.exe" | Set-Content -Encoding ASCII (Join-Path $out 'SHA256SUMS.txt')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Central-Studio-Windows-Installer-QA
+          path: |
+            dist/Central-Studio-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
