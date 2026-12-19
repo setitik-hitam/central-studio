@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Reproduce old error and test fixed PowerShell
         shell: powershell
         run: |
@@ -62,11 +62,7 @@ jobs:
               Write-Output "PASS $($case[0])"
           }
           '@ | Set-Content -Encoding UTF8 installer/test-progress.ps1
-          git show 'b41e73047488bbfd5a2753b5cc11aee58699a12c:installer/setup.ps1' 2>$null | Set-Content -Encoding UTF8 installer/setup.original.ps1
-          if ($LASTEXITCODE -ne 0) {
-            git fetch origin b41e73047488bbfd5a2753b5cc11aee58699a12c
-            git show 'b41e73047488bbfd5a2753b5cc11aee58699a12c:installer/setup.ps1' | Set-Content -Encoding UTF8 installer/setup.original.ps1
-          }
+          git show 'b41e73047488bbfd5a2753b5cc11aee58699a12c:installer/setup.ps1' | Set-Content -Encoding UTF8 installer/setup.original.ps1
           if ($LASTEXITCODE -ne 0) { throw 'Cannot extract baseline' }
           powershell.exe -NoProfile -NonInteractive -File installer/test-progress.ps1 -ReproduceOriginal
           if ($LASTEXITCODE -ne 0) { throw 'Could not reproduce baseline' }
@@ -92,7 +88,13 @@ jobs:
           powershell.exe -NoProfile -NonInteractive -File (Join-Path $payload 'setup.ps1') -VerifyOnly
           if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [System.IO.Compression.ZipFile]::CreateFromDirectory($payload, $zip)
+          $payloadArchive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
+          try {
+            foreach ($f in Get-ChildItem -LiteralPath $payload -File -Recurse) {
+              $entry = $f.FullName.Substring($payload.Length + 1).Replace('\', '/')
+              [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($payloadArchive, $f.FullName, $entry)
+            }
+          } finally { $payloadArchive.Dispose() }
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           & $csc /nologo /target:winexe /platform:x64 /optimize+ /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/win32manifest:$manifest" "/win32icon:$payload\app\Central.ico" "/resource:$zip,CentralStudioPayload" "/out:$exe" $source
           if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Installer build failed' }
@@ -103,6 +105,12 @@ jobs:
             $archive = New-Object IO.Compression.ZipArchive($stream)
             try { if ($archive.Entries.Count -ne 20) { throw 'Unexpected payload file count' } } finally { $archive.Dispose() }
           } finally { $stream.Dispose() }
+          $extract = Join-Path $out 'extracted-by-installer'
+          New-Item -ItemType Directory -Path $extract | Out-Null
+          $extractMethod = $assembly.GetType('Bootstrap', $true).GetMethod('Extract', [Reflection.BindingFlags]'NonPublic,Static')
+          [void]$extractMethod.Invoke($null, @($extract))
+          powershell.exe -NoProfile -NonInteractive -File (Join-Path $extract 'setup.ps1') -VerifyOnly
+          if ($LASTEXITCODE -ne 0) { throw 'Extracted installer payload failed verification' }
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  Central-Studio-Setup.exe" | Set-Content -Encoding ASCII (Join-Path $out 'SHA256SUMS.txt')
       - uses: actions/upload-artifact@v4
